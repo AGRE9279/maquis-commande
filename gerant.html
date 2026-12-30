@@ -34,6 +34,8 @@ main,.vue{max-width:760px;margin:0 auto 110px;padding:14px}
 .grand{font-size:46px;font-weight:800;line-height:1.1;color:var(--bleu)}
 .jours{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800;text-align:center}.jours .b{min-width:54px;font-size:22px}
 .avis{margin:12px 0}
+.reste{font-size:22px;font-weight:800}.reste.alerte{color:var(--rouge)}.lien-casse{min-height:44px;font-weight:700;text-decoration:underline;color:var(--doux)}
+.egal{font-size:20px;font-weight:800;margin-top:16px;color:var(--bleu)}
 .qrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:16px}
 .qr{background:#fff;color:#000;border:2px solid #000;border-radius:12px;text-align:center;padding:14px;break-inside:avoid}
 .qr b{display:block;font-size:30px;line-height:1.15}.qr svg{width:100%;height:auto;display:block}.qr p{font-weight:700;font-size:17px}
@@ -49,11 +51,12 @@ main,.vue{max-width:760px;margin:0 auto 110px;padding:14px}
 <section class="vue" id="v-bilan" hidden></section>
 <section class="vue" id="v-reglages" hidden></section>
 <section class="vue cote" id="v-plat" hidden></section>
+<section class="vue cote" id="v-mvt" hidden></section>
 <section class="vue" id="v-qr" hidden></section>
 <script src="commun.js"></script>
 <script src="poste.js"></script>
 <script>
-const VUES = { caisse: "Caisse", menu: "Menu et prix", bilan: "Bilan du jour", reglages: "Réglages" }, dansHash = () => { const h = location.hash.slice(1); return VUES[h] ? h : "caisse"; };
+const VUES = { caisse: "Caisse", menu: "Menu et prix", stock: "Stock", bilan: "Bilan du jour", reglages: "Réglages" }, dansHash = () => { const h = location.hash.slice(1); return VUES[h] ? h : "caisse"; };
 let D = null, vue = dansHash(), jour = null, plat = null, photo = "";
 const exclues = new Set();
 const cotes = () => D.genre === "deux" ? ["maquis", "restaurant"] : [D.genre];
@@ -63,20 +66,22 @@ const MOYEN = { especes: "espèces", mobile_money: "Mobile Money" };
 const ETAT = { acceptee: "acceptée", preparation: "en préparation", prete: "prête", servie: "servie", livree: "livrée" };
 const presse = v => ` aria-pressed="${!!v}"`;
 
+const enListe = v => ["caisse", "menu", "plat", "stock", "mvt"].includes(v);
 function montrer(v) {
-  if ((v === "plat" || v === "qr") && vue !== v) history.pushState({ panneau: 1 }, "");
-  const avant = vue; vue = v; const l = v === "caisse" || v === "menu" || v === "plat";
+  if ((v === "plat" || v === "mvt" || v === "qr") && vue !== v) history.pushState({ panneau: 1 }, "");
+  const avant = vue; vue = v; const l = enListe(v), cote = v === "plat" || v === "mvt";
   if (VUES[v]) history.replaceState(history.state, "", "#" + v);
-  $("liste").hidden = !l; document.body.classList.toggle("pan", v === "plat"); titrer(); for (const x of ["bilan", "reglages", "plat", "qr"]) $("v-" + x).hidden = x !== v;
+  $("liste").hidden = !l; document.body.classList.toggle("pan", cote); titrer(); for (const x of ["bilan", "reglages", "plat", "mvt", "qr"]) $("v-" + x).hidden = x !== v;
   if (l) dessiner(); if (v === "reglages") dessinerReglages(); if (v === "bilan") lireBilan(); if (v === "qr") dessinerQr();
-  if (v === "plat") $("v-plat").scrollTop = 0; else if (avant !== "plat") scrollTo(0, 0);
+  if (cote) $("v-" + v).scrollTop = 0; else if (avant !== "plat" && avant !== "mvt") scrollTo(0, 0);
 }
 /* Sert aussi au bouton retour du téléphone */
-fermerPanneau = () => { if (!D) return; if (vue === "plat") montrer("menu"); else if (vue === "qr") montrer("reglages"); else if (dansHash() !== vue) montrer(dansHash()); };
+fermerPanneau = () => { if (!D) return; if (vue === "plat") montrer("menu"); else if (vue === "mvt") montrer("stock"); else if (vue === "qr") montrer("reglages"); else if (dansHash() !== vue) montrer(dansHash()); };
 function dessiner() {
   if (!pret || !D) return;
   compter({ debordee: auBar() ? "Bar débordé" : "Cuisine débordée", bloquee: "Commandes arrêtées" }[D.cuisine] || "");
   if (vue === "caisse") afficher(pageCaisse()); if (vue === "menu" || vue === "plat") afficher(pageMenu());
+  if (vue === "stock" || vue === "mvt") afficher(pageStock());
 }
 
 /* Caisse */
@@ -149,6 +154,66 @@ async function garderPlat() {
   if (ok) { info(envoi.nom + " : enregistré."); await relire(); if (jeton && vue === "plat") montrer("menu"); }
 }
 
+/* Stock des boissons : les ventes sortent toutes seules, le gérant note les arrivages, la casse et les comptages */
+const boissons = () => D.plats.filter(p => p.sur_place || p.au_maquis);
+const stockDe = id => D.stock.find(s => s.plat === id);
+const basses = () => boissons().filter(p => { const s = stockDe(p.id); return s && s.quantite <= s.seuil; });
+const btl = n => n + (Math.abs(n) > 1 ? " bouteilles" : " bouteille");
+const enCasiers = s => { const c = Math.floor(s.quantite / s.par_casier), b = s.quantite % s.par_casier; return c > 0 ? c + (c > 1 ? " casiers" : " casier") + (b ? " et " + btl(b) : "") : ""; };
+function pageStock() {
+  const l = boissons(), bas = basses(), non = l.filter(p => !stockDe(p.id)).length;
+  const rang = p => { const s = stockDe(p.id); return !s ? 1 : s.quantite <= s.seuil ? 0 : 2; };
+  return `${bas.length ? `<p class="avis mal">À racheter : ${bas.map(p => net(p.nom) + " (" + stockDe(p.id).quantite + ")").join(", ")}</p>` : ""}
+    ${non ? `<p class="avis">${non === l.length ? "Pour commencer, comptez vos boissons une par une." : non + (non > 1 ? " boissons ne sont pas encore comptées." : " boisson n'est pas encore comptée.")} Ensuite, chaque vente enlèvera les bouteilles toute seule.</p>` : ""}
+    <button class="b plein" data-mouvements>Voir les derniers mouvements</button><br><br>
+    ${l.slice().sort((a, b) => rang(a) - rang(b)).map(p => { const s = stockDe(p.id), n = s && s.quantite;
+      return `<article class="plat"><img ${imagePlat(p)} alt=""><div><h3>${net(p.nom)}</h3>
+      ${!s ? '<div class="doux">Pas encore comptée</div>' : `<div class="reste${n <= s.seuil ? " alerte" : ""}">${btl(n)}</div><small class="doux">${enCasiers(s) ? enCasiers(s) + ". " : ""}Vendu aujourd'hui : ${s.vendu}</small>${n < 0 ? '<div class="alerte">On a vendu plus que le stock noté. Comptez de nouveau.</div>' : n <= s.seuil ? `<div class="alerte">${n ? "Bientôt fini" : "Plus rien en stock"}</div>` : ""}`}
+      <div class="deux">${s ? `<button class="b" data-mvt="entree" data-plat="${net(p.id)}">J'ai reçu</button>` : ""}<button class="b" data-mvt="comptage" data-plat="${net(p.id)}">Compter</button></div>
+      ${s ? `<button class="lien-casse" data-mvt="casse" data-plat="${net(p.id)}">Noter une casse</button>` : ""}${n <= 0 && s && p.disponible ? ` <button class="lien-casse" data-fini="${net(p.id)}">Marquer fini</button>` : ""}</div></article>`; }).join("") || '<p class="vide">Ajoutez d\'abord vos boissons dans « Boissons et prix ».</p>'}`;
+}
+let mvt = null;
+const champ = (id, t, v, aide) => `<label>${t}<input id="${id}" inputmode="numeric" maxlength="8" value="${v}"${aide ? ` placeholder="${aide}"` : ""}></label>`;
+function ouvrirMvt(genre, id) {
+  const p = D.plats.find(x => x.id === id), s = stockDe(id) || { par_casier: 12, seuil: 6 }; if (!p) return;
+  mvt = { id: identifiant(), genre, plat: id, nom: p.nom };
+  $("v-mvt").innerHTML = `<div class="ptete"><h2>${{ entree: "J'ai reçu", comptage: "Compter", casse: "Casse" }[genre]} : ${net(p.nom)}</h2><button class="x" data-vue="stock" aria-label="Fermer">×</button></div>
+    ${genre === "comptage" ? '<p class="doux">Comptez tout ce que vous avez : au frigo et en réserve.</p>' : ""}
+    ${genre === "casse" ? "" : champ("m-casiers", genre === "entree" ? "Nombre de casiers reçus" : "Casiers pleins", "", "0")}
+    ${champ("m-bouteilles", genre === "casse" ? "Bouteilles cassées ou perdues" : "Bouteilles en plus, hors casier", "", "0")}
+    ${genre === "casse" ? "" : champ("m-par", "Bouteilles dans un casier", s.par_casier)}
+    ${genre === "entree" ? champ("m-prix", "Prix payé pour un casier, en FCFA", s.prix_casier || "", "Si vous le connaissez") : ""}
+    ${genre === "comptage" ? champ("m-seuil", "Me prévenir quand il reste", s.seuil) : ""}
+    <p class="egal" id="m-total"></p><button class="gros" id="m-garder">Enregistrer</button>`;
+  totalMvt(); montrer("mvt");
+}
+const lu = id => { const e = $(id); if (!e) return 0; const t = e.value.replace(/[\s.]/g, "").replace(/(F|FCFA)$/i, ""); return t === "" ? 0 : /^\d{1,8}$/.test(t) ? +t : NaN; };
+const nombreMvt = () => lu("m-casiers") * ($("m-par") ? lu("m-par") : 1) + lu("m-bouteilles");
+function totalMvt() { const n = nombreMvt(); $("m-total").textContent = isNaN(n) ? "Écrivez seulement des chiffres." : "Total : " + btl(n); }
+async function garderMvt() {
+  const n = nombreMvt(), m = mvt, e = { id: m.id, plat: m.plat, genre: m.genre, quantite: n };
+  if (isNaN(n) || isNaN(lu("m-prix")) || isNaN(lu("m-seuil"))) return info("Écrivez seulement des chiffres.");
+  if ($("m-par")) { e.par_casier = lu("m-par"); if (e.par_casier < 1 || e.par_casier > 100) return info("Vérifiez le nombre de bouteilles dans un casier."); }
+  if (m.genre !== "comptage" && !n) return info("Écrivez combien de bouteilles.");
+  if (m.genre === "comptage" && !n && !confirm("Il ne reste vraiment aucune bouteille ?")) return;
+  if (lu("m-prix")) e.prix_casier = lu("m-prix");
+  if (m.genre === "comptage") e.seuil = lu("m-seuil");
+  const b = $("m-garder"); b.disabled = true; b.textContent = "Enregistrement…";
+  const ok = await agir("maquis_mouvement", "mvt", e), r = agir.reponse;
+  b.disabled = false; b.textContent = "Enregistrer"; if (!ok) return;
+  const d = r.ecart;
+  info(m.nom + " : " + (m.genre === "entree" ? btl(n) + " en plus." : m.genre === "casse" ? btl(n) + " en moins." : r.premier || !d ? "le compte est bon, " + btl(n) + "." : d < 0 ? "il manque " + btl(-d) + "." : btl(d) + " de plus que prévu."));
+  await relire(); if (jeton && vue === "mvt") montrer("stock");
+}
+async function ouvrirMouvements() {
+  const tete = '<div class="ptete"><h2>Derniers mouvements</h2><button class="x" data-vue="stock" aria-label="Fermer">×</button></div>';
+  mvt = null; $("v-mvt").innerHTML = tete + '<p class="vide">Chargement…</p>'; montrer("mvt");
+  let r = null; try { r = await appeler("maquis_mouvements", { jeton }); } catch (e) {}
+  if (vue !== "mvt" || mvt) return; if (r && !r.ok) return sortir(r.message);
+  const dire = x => x.genre === "entree" ? "Reçu" + (x.montant ? ", " + fcfa(x.montant) : "") : x.genre === "casse" ? "Casse" : x.genre === "comptage" ? "Comptage" : (x.quantite > 0 ? "Retour, commande n° " : "Vente, commande n° ") + net(x.numero);
+  $("v-mvt").innerHTML = tete + (!r ? '<p class="avis mal">Pas d\'Internet. Réessayez.</p>' : r.mouvements.map(x => `<div class="rang"><span><b>${net(x.nom)}</b><small class="doux">${dire(x)}, ${jourMois(x.cree_le)}</small></span><b>${x.quantite > 0 ? "+" : x.quantite < 0 ? "−" : ""}${Math.abs(x.quantite)}<small class="doux">reste ${x.reste}</small></b></div>`).join("") || '<p class="doux">Rien pour le moment.</p>');
+}
+
 /* Bilan */
 async function lireBilan() {
   const v = $("v-bilan"), voulu = jour; if (!v.innerHTML) v.innerHTML = '<p class="vide">Chargement…</p>';
@@ -197,6 +262,7 @@ async function dessinerQr() {
     <div class="qrs">${D.tables.map(t => un("Table " + t.numero, "Scannez pour commander", base + "&t=" + t.jeton)).join("")}${emportable() ? un("À emporter ou livraison", "Scannez pour commander", base) : ""}</div>`;
 }
 
+document.addEventListener("input", ev => { if (ev.target.closest("#v-mvt")) totalMvt(); });
 document.addEventListener("change", async ev => {
   const t = ev.target;
   if (t.dataset.coche) { t.checked ? exclues.delete(t.dataset.coche) : exclues.add(t.dataset.coche); dessiner(); }
@@ -221,6 +287,9 @@ document.addEventListener("click", async ev => {
   }
   else if (d.fini) { const p = D.plats.find(x => x.id === d.fini); if (p && await agir("maquis_plat", p.id, { id: p.id, disponible: !p.disponible })) { p.disponible = !p.disponible; info(p.nom + (p.disponible ? " : remis en vente." : " : marqué fini.")); } if (jeton) { dessiner(); relire(); } }
   else if (d.modifier) ouvrirPlat(d.modifier);
+  else if (d.mvt) ouvrirMvt(d.mvt, d.plat);
+  else if ("mouvements" in d) ouvrirMouvements();
+  else if (b.id === "m-garder") garderMvt();
   else if (d.jour) { const j = new Date(jour + "T12:00:00Z"); j.setUTCDate(j.getUTCDate() + +d.jour); jour = j.toISOString().slice(0, 10); lireBilan(); }
   else if (d.code) { const c = $("r-" + d.code); if (!confirm("Changer ce code ? Notez-le bien : " + c.value)) return; if (await agir("maquis_code", "code", { role: d.code, code: c.value.trim() })) { c.value = ""; info("Code changé."); } }
   else if (b.id === "f-garder") garderPlat();
@@ -236,9 +305,9 @@ document.addEventListener("click", async ev => {
 });
 
 demarrerPoste({
-  role: "gerant", titre: () => !D ? "Gérant" : vue === "qr" ? "Réglages" : vue === "menu" || vue === "plat" ? auBar() ? "Boissons et prix" : VUES.menu : VUES[vue], demande: () => "Code du gérant", aller: v => { if (v === "bilan") jour = null; montrer(v); }, vue: () => ({ plat: "menu", qr: "reglages" }[vue] || vue), lire: "maquis_gerant", coupure: "les informations ne sont plus à jour", muet: true,
-  recevoir(r) { const premier = !D; D = r; rangerPhotos(r.plats); premier ? montrer(VUES[vue] ? vue : "caisse") : $("liste").hidden = !(vue === "caisse" || vue === "menu" || vue === "plat"); return false; },
-  dessiner, vider() { D = null; for (const x of ["bilan", "reglages", "plat", "qr"]) { $("v-" + x).hidden = true; $("v-" + x).innerHTML = ""; } }, attend: () => false
+  role: "gerant", titre: () => !D ? "Gérant" : vue === "mvt" ? "Stock" : vue === "qr" ? "Réglages" : vue === "menu" || vue === "plat" ? auBar() ? "Boissons et prix" : VUES.menu : VUES[vue], demande: () => "Code du gérant", aller: v => { if (v === "bilan") jour = null; montrer(v); }, vue: () => ({ plat: "menu", mvt: "stock", qr: "reglages" }[vue] || vue), nombre: v => v === "stock" && D ? basses().length : 0, lire: "maquis_gerant", coupure: "les informations ne sont plus à jour", muet: true,
+  recevoir(r) { const premier = !D; D = r; rangerPhotos(r.plats); premier ? montrer(VUES[vue] ? vue : "caisse") : $("liste").hidden = !enListe(vue); return false; },
+  dessiner, vider() { D = null; for (const x of ["bilan", "reglages", "plat", "mvt", "qr"]) { $("v-" + x).hidden = true; $("v-" + x).innerHTML = ""; } }, attend: () => false
 });
 </script>
 </body>

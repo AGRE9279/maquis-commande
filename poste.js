@@ -60,7 +60,7 @@ async function agir(fonction, cle, donnees) {
   if (occupees.has(cle)) return false;
   occupees.add(cle); P.dessiner();
   let r = null; try { r = await appeler(fonction, Object.assign({ jeton }, donnees)); } catch (e) {}
-  occupees.delete(cle);
+  occupees.delete(cle); agir.reponse = r;
   if (r && !r.ok && r.erreur === "session") { sortir(r.message); return false; }
   if (!r) info("Pas d'Internet : rien n'est enregistré. Réessayez."); else if (!r.ok) info(r.message);
   if (r && r.ok) marque = "";
@@ -110,8 +110,8 @@ function demarrerPoste(poste) {
     const page = (n, t, r) => ({ t, ici: P.role === r, href: n + "?m=" + encodeURIComponent(M) }), bar = page("cuisine.html", auBar() ? "Bar" : "Cuisine", "cuisine"), serveur = page("serveur.html", "Serveur", "serveur");
     const fin = { t: "Fermer cet écran", fin: true, clic: () => { if (confirm("Fermer cet écran ? Il faudra retaper le code pour revenir.")) sortir("Écran fermé.", true); } };
     if (COFFRE !== coffre("gerant")) return [P.role === "cuisine" ? bar : serveur, fin];
-    return [bar, serveur, ...[["caisse", "Caisse"], ["menu", auBar() ? "Boissons et prix" : "Menu et prix"], ["bilan", "Bilan du jour"], ["reglages", "Réglages"]].map(([v, t]) =>
-      P.aller ? { t, ici: P.vue() === v, clic: () => P.aller(v) } : { t, href: "gerant.html?m=" + encodeURIComponent(M) + "#" + v }), fin];
+    return [bar, serveur, ...[["caisse", "Caisse"], ["menu", auBar() ? "Boissons et prix" : "Menu et prix"], ["stock", "Stock"], ["bilan", "Bilan du jour"], ["reglages", "Réglages"]].map(([v, t]) =>
+      P.aller ? { t, n: P.nombre ? P.nombre(v) : 0, ici: P.vue() === v, clic: () => P.aller(v) } : { t, href: "gerant.html?m=" + encodeURIComponent(M) + "#" + v }), fin];
   });
   addEventListener("popstate", () => document.body.classList.contains("tir") ? fermerTiroir() : fermerPanneau());
   $("info").querySelector("button").onclick = () => { const f = retour; retour = null; $("info").hidden = true; if (f) f(); };

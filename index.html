@@ -153,9 +153,9 @@ async function chargerMenu() {
 
 function avisCuisine() {
   if (horsLigne) return '<p class="avis mal">Pas d\'Internet. Ce menu n\'est peut-être plus à jour.<button data-relire>Réessayer</button></p>';
+  if (!menu.table && menu.plats.length && !emportable()) return '<p class="avis mal">Ici, vous voyez seulement les prix. Pour commander, scannez le QR code posé sur votre table.</p>';
   if (menu.cuisine === "bloquee") return '<p class="avis mal">Le maquis est débordé et ne prend plus de commandes pour le moment.</p>';
   if (menu.cuisine === "debordee") return '<p class="avis">Il y a beaucoup de monde : l\'attente est plus longue que d\'habitude.</p>';
-  if (!menu.table && menu.plats.length && !emportable()) return '<p class="avis">Pour commander, scannez le QR code de votre table.</p>';
   return "";
 }
 /* Vrai si au moins un article peut être emporté ou livré */
