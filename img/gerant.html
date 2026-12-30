@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2e1a0f">
+<meta name="robots" content="noindex">
+<title>Gérant</title>
+<link rel="stylesheet" href="poste.css">
+<style>
+main,.vue{max-width:760px;margin:0 auto 150px;padding:14px}
+.nav{position:fixed;left:0;right:0;bottom:0;background:var(--brun);display:grid;grid-template-columns:repeat(4,1fr);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+.nav button{min-height:62px;color:#fff8ef;font-weight:700;font-size:15px}
+.nav [aria-pressed=true]{background:var(--fond);color:var(--brun)}
+#info{bottom:76px}
+.choix{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.choix.quatre{grid-template-columns:repeat(4,1fr)}
+.choix button,.b{min-height:54px;border:2px solid var(--bord);border-radius:10px;background:var(--carte);font-weight:700;font-size:16px;padding:6px 10px;line-height:1.2}
+.b{border-color:var(--brun);background:none}.b.plein{width:100%;margin-top:10px}
+[aria-pressed=true]{border-color:var(--orange)!important}.choix [aria-pressed=true]{background:#ffd9bf}
+.carte{margin-bottom:14px}
+.cde{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--bord);cursor:pointer}
+.cde input{width:28px;height:28px;flex:none;accent-color:var(--orange)}
+.cde span{flex:1}.cde small,.doux{color:var(--doux);font-size:15px;display:block}
+.somme{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:20px;margin:12px 0}.somme b{font-size:30px}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:8px}.deux .gros{font-size:19px;min-height:60px}.deux .gros+.gros{background:var(--brun)}
+.rang{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bord)}
+.rang b:last-child{white-space:nowrap}
+.plat{display:grid;grid-template-columns:76px 1fr;gap:12px;padding:14px 0;border-bottom:1px solid var(--bord)}
+.plat img,#f-photo{width:76px;height:76px;object-fit:cover;border-radius:10px;background:var(--creme)}
+.plat h3{font-size:19px;line-height:1.2}.plat .deux{margin-top:10px}
+.alerte{color:var(--rouge);font-weight:700}
+.vue label{display:block;font-weight:700;margin-top:16px}
+.vue input:not([type=file],[type=checkbox]){width:100%;min-height:52px;border:1.5px solid #c9ab82;border-radius:10px;background:#fff;padding:10px 12px;margin-top:4px;font-weight:400}
+.photo{display:flex!important;align-items:center;gap:14px;cursor:pointer;text-decoration:underline}.photo input{position:absolute;opacity:0;width:1px;height:1px}
+.vue .gros{margin-top:20px}
+.grand{font-size:46px;font-weight:800;line-height:1.1}
+.jours{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800;text-align:center}.jours .b{min-width:54px;font-size:22px}.jours .b:disabled{opacity:.3}
+.avis{background:var(--creme);border-radius:10px;padding:12px 14px;font-weight:600;margin:12px 0}
+.qrs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:16px}
+.qr{background:#fff;color:#000;border:2px solid #000;border-radius:12px;text-align:center;padding:14px;break-inside:avoid}
+.qr b{display:block;font-size:30px;line-height:1.15}.qr svg{width:100%;height:auto;display:block}.qr p{font-weight:700;font-size:17px}
+@media print{
+ @page{size:A4;margin:10mm}
+ body{background:#fff}header,.nav,#info,#coupe,#son,.sans{display:none!important}
+ .vue{max-width:none;margin:0;padding:0}.qrs{grid-template-columns:1fr 1fr;gap:5mm;margin:0;padding:0 1mm}.qr{padding:3mm}.qr b{font-size:24px}.qr svg{width:58mm;margin:0 auto}
+}
+</style>
+</head>
+<body>
+<main id="liste" hidden></main>
+<section class="vue" id="v-bilan" hidden></section>
+<section class="vue" id="v-reglages" hidden></section>
+<section class="vue" id="v-plat" hidden></section>
+<section class="vue" id="v-qr" hidden></section>
+<nav class="nav" id="nav" hidden><button data-vue="caisse">Caisse</button><button data-vue="menu">Menu</button><button data-vue="bilan">Bilan</button><button data-vue="reglages">Réglages</button></nav>
+<script src="commun.js"></script>
+<script src="poste.js"></script>
+<script>
+let D = null, vue = "caisse", jour = null, plat = null, photo = "";
+const exclues = new Set();
+const cotes = () => D.genre === "deux" ? ["maquis", "restaurant"] : [D.genre];
+const visible = p => cotes().some(c => p["au_" + c] && p["prix_" + c]);
+const MOYEN = { especes: "espèces", mobile_money: "Mobile Money" };
+const ETAT = { acceptee: "acceptée", preparation: "en préparation", prete: "prête", servie: "servie", livree: "livrée" };
+const presse = v => ` aria-pressed="${!!v}"`;
+
+function montrer(v) {
+  vue = v; const l = v === "caisse" || v === "menu";
+  $("liste").hidden = !l; for (const x of ["bilan", "reglages", "plat", "qr"]) $("v-" + x).hidden = x !== v;
+  document.querySelectorAll(".nav button").forEach(b => b.setAttribute("aria-pressed", b.dataset.vue === ({ plat: "menu", qr: "reglages" }[v] || v)));
+  if (l) dessiner(); if (v === "reglages") dessinerReglages(); if (v === "bilan") lireBilan(); if (v === "qr") dessinerQr();
+  scrollTo(0, 0);
+}
+function dessiner() {
+  if (!pret || !D) return;
+  $("compte").textContent = { normal: "Cuisine normale", debordee: "Cuisine débordée", bloquee: "Commandes arrêtées" }[D.cuisine];
+  if (vue === "caisse") afficher(pageCaisse()); if (vue === "menu") afficher(pageMenu());
+}
+
+/* Caisse */
+const groupes = () => {
+  const g = new Map();
+  D.commandes.filter(c => !c.paye_le).forEach(c => { const k = c.table ? "t" + c.table : c.id; if (!g.has(k)) g.set(k, { k, nom: c.table ? "Table " + c.table : lieu(c) + (c.nom ? ", " + c.nom : ""), liste: [] }); g.get(k).liste.push(c); });
+  return [...g.values()];
+};
+const comptees = g => g.liste.filter(c => !exclues.has(c.id));
+const somme = l => l.reduce((s, c) => s + c.total, 0);
+const jourMois = d => new Date(d).toDateString() === new Date().toDateString() ? heure(d) : new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + " " + heure(d);
+function pageCaisse() {
+  const occ = occupees.has("cuisine") ? " disabled" : "", payees = D.commandes.filter(c => c.paye_le).sort((a, b) => new Date(b.paye_le) - new Date(a.paye_le)), gs = groupes();
+  return `<h2>Cuisine</h2><div class="choix">${[["normal", "Normale"], ["debordee", "Débordée"], ["bloquee", "Arrêter les commandes"]].map(([v, t]) => `<button data-cuisine="${v}"${presse(D.cuisine === v)}${occ}>${t}</button>`).join("")}</div>
+    ${D.cuisine === "debordee" ? `<p class="doux">Minutes ajoutées à l'attente annoncée :</p><div class="choix quatre">${[10, 20, 30, 45].map(n => `<button data-plus="${n}"${presse(D.minutes_en_plus === n)}${occ}>+${n}</button>`).join("")}</div>` : ""}
+    ${D.cuisine === "bloquee" ? '<p class="alerte">Les clients ne peuvent plus commander.</p>' : ""}
+    <h2>À encaisser</h2>${gs.map(g => { const l = comptees(g), t = somme(l), gris = !l.length || occupees.has(g.k) ? " disabled" : "";
+      return `<article class="carte"><div class="ou">${net(g.nom)}</div>${g.liste.map(c => `<label class="cde"><input type="checkbox" data-coche="${net(c.id)}"${exclues.has(c.id) ? "" : " checked"}><span>Commande n° ${net(c.numero)}, ${ETAT[c.statut]}<small>${jourMois(c.cree_le)} : ${c.lignes.map(x => net(x.quantite) + " × " + net(x.nom)).join(", ")}</small></span><b>${fcfa(c.total)}</b></label>`).join("")}
+        <div class="somme"><span>À payer</span><b>${fcfa(t)}</b></div><div class="deux"><button class="gros" data-payer="especes" data-groupe="${net(g.k)}"${gris}>Espèces</button><button class="gros" data-payer="mobile_money" data-groupe="${net(g.k)}"${gris}>Mobile Money</button></div></article>`; }).join("") || '<p class="doux">Rien à encaisser pour le moment.</p>'}
+    ${payees.length ? `<h2>Déjà encaissées</h2>${payees.map(c => `<div class="rang"><span><b>N° ${net(c.numero)}, ${net(lieu(c))}</b><small class="doux">${fcfa(c.total)} en ${MOYEN[c.paiement]} à ${heure(c.paye_le)}</small></span><button class="b" data-annuler="${net(c.id)}"${occupees.has(c.id) ? " disabled" : ""}>Annuler</button></div>`).join("")}` : ""}`;
+}
+
+/* Menu */
+function pageMenu() {
+  const caches = D.plats.filter(p => !visible(p)).length;
+  return `<button class="gros" data-modifier="nouveau">Ajouter un plat</button>${caches ? `<p class="avis">${caches} plat${caches > 1 ? "s" : ""} sans prix : les clients ne ${caches > 1 ? "les" : "le"} voient pas.</p>` : ""}
+    ${D.plats.map(p => `<article class="plat"><img ${imagePlat(p)} alt=""><div><h3>${net(p.nom)}</h3>
+      ${visible(p) ? cotes().filter(c => p["au_" + c] && p["prix_" + c]).map(c => `<div>${D.genre === "deux" ? nomCote(c) + " : " : ""}<b>${fcfa(p["prix_" + c])}</b></div>`).join("") : '<div class="alerte">Pas de prix : caché aux clients</div>'}
+      <small class="doux">Attente : ${net(p.minutes)} min${p.sur_place ? ", sur place seulement" : ""}</small>${p.disponible ? "" : '<div class="alerte">Fini : ne peut pas être commandé</div>'}
+      <div class="deux"><button class="b" data-fini="${net(p.id)}"${occupees.has(p.id) ? " disabled" : ""}>${p.disponible ? "Marquer fini" : "Remettre en vente"}</button><button class="b" data-modifier="${net(p.id)}">Modifier</button></div></div></article>`).join("")}`;
+}
+function ouvrirPlat(id) {
+  const neuf = id === "nouveau"; plat = neuf ? { id: identifiant(), nom: "", description: "", minutes: 15 } : D.plats.find(p => p.id === id); photo = "";
+  $("v-plat").innerHTML = `<button class="b sans" data-vue="menu">‹ Retour</button><h2>${neuf ? "Nouveau plat" : net(plat.nom)}</h2>
+    <label class="photo"><img id="f-photo" ${imagePlat(plat)} alt=""><input type="file" id="f-fichier" accept="image/*">Choisir une photo</label>
+    <label>Nom du plat<input id="f-nom" maxlength="60" value="${net(plat.nom)}"></label>
+    ${cotes().map(c => `<label>Prix${D.genre === "deux" ? " côté " + nomCote(c) : ""} en FCFA<input id="f-${c}" inputmode="numeric" maxlength="7" value="${plat["au_" + c] && plat["prix_" + c] || ""}"></label>`).join("")}
+    <p class="doux">${D.genre === "deux" ? "Laissez vide le côté où ce plat n'est pas vendu." : "Sans prix, le plat reste caché aux clients."}</p>
+    <label>Temps d'attente en minutes<input id="f-minutes" inputmode="numeric" maxlength="3" value="${net(plat.minutes)}"></label>
+    <label class="cde"><input type="checkbox" id="f-surplace"${plat.sur_place ? " checked" : ""}><span>À consommer sur place seulement<small>Pas à emporter ni en livraison. À cocher pour les boissons.</small></span></label>
+    <label>Petite description, si besoin<input id="f-description" maxlength="120" value="${net(plat.description)}"></label>
+    <button class="gros" id="f-garder">Enregistrer</button>${neuf ? "" : '<button class="refuser" id="f-retirer">Retirer ce plat du menu</button>'}`;
+  montrer("plat");
+}
+/* La photo est recadrée et allégée dans le téléphone avant l'envoi */
+async function preparerPhoto(fichier) {
+  const u = URL.createObjectURL(fichier), i = new Image(); i.src = u;
+  try { await i.decode(); } finally { URL.revokeObjectURL(u); }
+  const c = document.createElement("canvas"), t = Math.min(i.naturalWidth, i.naturalHeight); c.width = c.height = 400;
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 400, 400);
+  x.drawImage(i, (i.naturalWidth - t) / 2, (i.naturalHeight - t) / 2, t, t, 0, 0, 400, 400);
+  let q = .75, d; do { d = c.toDataURL("image/jpeg", q); q -= .15; } while (d.length > 60000 && q > .2);
+  return d;
+}
+async function garderPlat() {
+  const envoi = { id: plat.id, nom: $("f-nom").value.trim(), description: $("f-description").value.trim() };
+  if (envoi.nom.length < 2) return info("Écrivez le nom du plat.");
+  for (const c of cotes()) {
+    const t = $("f-" + c).value.replace(/[\s.]/g, "").replace(/(F|FCFA)$/i, "");
+    if (t && !/^[1-9]\d{0,5}$/.test(t)) return info("Vérifiez le prix : écrivez seulement des chiffres.");
+    envoi["prix_" + c] = t ? +t : null; envoi["au_" + c] = !!t;
+  }
+  const m = $("f-minutes").value.trim(); if (!/^\d{1,3}$/.test(m) || +m > 240) return info("L'attente doit être entre 0 et 240 minutes.");
+  envoi.minutes = +m; envoi.sur_place = $("f-surplace").checked; if (photo) envoi.photo = photo;
+  const b = $("f-garder"); b.disabled = true; b.textContent = "Enregistrement…";
+  const ok = await agir("maquis_plat", plat.id, envoi);
+  b.disabled = false; b.textContent = "Enregistrer";
+  if (ok) { info(envoi.nom + " : enregistré."); await relire(); if (jeton && vue === "plat") montrer("menu"); }
+}
+
+/* Bilan */
+async function lireBilan() {
+  const v = $("v-bilan"), voulu = jour; if (!v.innerHTML) v.innerHTML = '<p class="vide">Chargement…</p>';
+  let r = null; try { r = await appeler("maquis_bilan", { jeton, jour: voulu }); } catch (e) {}
+  if (vue !== "bilan" || voulu !== jour) return;
+  if (!r) { v.innerHTML = '<p class="vide">Pas d\'Internet : le bilan ne peut pas s\'afficher.</p><button class="gros" data-vue="bilan">Réessayer</button>'; return; }
+  if (!r.ok) return r.erreur === "session" ? sortir(r.message) : info(r.message);
+  jour = r.jour;
+  const date = new Date(r.jour + "T12:00:00"), ligne = (a, b) => `<div class="rang"><span>${a}</span><b>${b}</b></div>`;
+  v.innerHTML = `<div class="jours"><button class="b" data-jour="-1" aria-label="Jour d'avant">‹</button><span>${date.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</span><button class="b" data-jour="1" aria-label="Jour d'après"${r.jour >= r.aujourdhui ? " disabled" : ""}>›</button></div>
+    <h2>Ventes</h2><div class="grand">${fcfa(r.ventes)}</div><p class="doux">${r.commandes} commande${r.commandes > 1 ? "s" : ""}. La journée va de 6 h à 6 h le lendemain.</p>
+    ${ligne("Encaissé en espèces", fcfa(r.especes))}${ligne("Encaissé en Mobile Money", fcfa(r.mobile_money))}<div class="rang${r.reste ? " alerte" : ""}"><span>Reste à encaisser</span><b>${fcfa(r.reste)}</b></div>
+    <h2>Plats les plus vendus</h2>${r.plats.map(p => ligne(net(p.quantite) + " × " + net(p.nom), fcfa(p.montant))).join("") || '<p class="doux">Aucune vente ce jour-là.</p>'}
+    <h2>Service</h2>${ligne("Attente moyenne", r.attente === null ? "Pas encore" : r.attente + " min")}${ligne("Prêtes en retard", r.retards + " sur " + r.preparees)}${ligne("Annulées par les clients", r.annulees)}${ligne("Refusées par la cuisine", r.refusees)}${ligne("Appels du serveur", r.appels)}
+    <h2>Problèmes signalés</h2>${r.problemes.map(p => `<div class="rang"><span>${net(p.message)}<small class="doux">${p.table ? "Table " + net(p.table) + ", " : ""}${p.numero ? "commande n° " + net(p.numero) + ", " : ""}${heure(p.cree_le)}</small></span><b>${p.regle ? "Réglé" : "Pas réglé"}</b></div>`).join("") || '<p class="doux">Aucun problème signalé.</p>'}`;
+}
+
+/* Réglages */
+function dessinerReglages() {
+  $("v-reglages").innerHTML = `<h2>Votre établissement</h2><div class="choix">${[["maquis", "Maquis"], ["restaurant", "Restaurant"], ["deux", "Les deux"]].map(([v, t]) => `<button data-genre="${v}"${presse(D.genre === v)}>${t}</button>`).join("")}</div>
+    <p class="doux">Changer ce choix n'efface ni vos plats ni vos prix.</p>
+    <label>Nom affiché aux clients<input id="r-nom" maxlength="60" value="${net(D.nom)}"></label>
+    <label>Nombre de tables<input id="r-tables" inputmode="numeric" maxlength="3" value="${D.tables.length}"></label>
+    <button class="gros" id="r-garder">Enregistrer</button>
+    <h2>QR codes</h2><p class="doux">Un par table, plus un pour l'emporter et la livraison.</p><button class="b plein" data-vue="qr">Voir et imprimer les QR codes</button>
+    <h2>Codes secrets</h2><p class="doux">Changer un code ferme l'écran sur les téléphones qui utilisaient l'ancien.</p>
+    ${[["cuisine", "Nouveau code de la cuisine", "6 chiffres ou plus"], ["serveur", "Nouveau code du serveur", "6 chiffres ou plus"], ["gerant", "Nouveau code du gérant", "8 chiffres ou plus"]].map(([r, t, a]) => `<label>${t}<input id="r-${r}" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="${a}"></label><button class="b plein" data-code="${r}">Changer ce code</button>`).join("")}
+    <h2>Ce téléphone</h2><button class="b plein" id="r-sortir">Fermer l'écran gérant</button>`;
+}
+async function regler(cle, donnees, texte) {
+  const ok = await agir("maquis_reglages", cle, donnees);
+  if (ok) { Object.assign(D, donnees.tables ? {} : donnees); dessiner(); info(texte); await relire(); if (jeton && vue === "reglages") dessinerReglages(); }
+  if (jeton) dessiner();
+}
+
+/* QR codes */
+let outil = null;
+const chargerOutil = () => outil = outil || new Promise((ok, non) => { const s = document.createElement("script"); s.src = "qrcode.js"; s.onload = ok; s.onerror = () => { outil = null; non(); }; document.head.append(s); });
+async function dessinerQr() {
+  const v = $("v-qr"); v.innerHTML = '<p class="vide">Préparation des QR codes…</p>';
+  try { await chargerOutil(); } catch (e) { v.innerHTML = '<p class="vide">Pas d\'Internet. Réessayez.</p><button class="gros" data-vue="qr">Réessayer</button>'; return; }
+  const base = new URL(".", location.href).href + "?m=" + encodeURIComponent(M), enLigne = location.protocol === "https:";
+  const un = (titre, texte, adresse) => { const q = qrcode(0, "M"); q.addData(adresse); q.make(); return `<div class="qr"><p>${net(D.nom)}</p><b>${net(titre)}</b>${q.createSvgTag({ cellSize: 4, margin: 16, scalable: true })}<p>${texte}</p></div>`; };
+  v.innerHTML = `<div class="sans"><button class="b" data-vue="reglages">‹ Retour</button><h2>QR codes</h2>${enLigne ? "" : '<p class="avis">L\'appli n\'est pas encore en ligne : ces QR codes sont des essais et ne marcheront pas sur un téléphone. L\'impression s\'ouvrira après la mise en ligne.</p>'}
+    <button class="gros" id="q-imprimer"${enLigne ? "" : " disabled"}>Imprimer</button></div>
+    <div class="qrs">${D.tables.map(t => un("Table " + t.numero, "Scannez pour commander", base + "&t=" + t.jeton)).join("")}${un("À emporter ou livraison", "Scannez pour commander", base)}</div>`;
+}
+
+document.addEventListener("change", async ev => {
+  const t = ev.target;
+  if (t.dataset.coche) { t.checked ? exclues.delete(t.dataset.coche) : exclues.add(t.dataset.coche); dessiner(); }
+  if (t.id === "f-fichier" && t.files[0]) { try { photo = await preparerPhoto(t.files[0]); $("f-photo").src = photo; } catch (e) { info("Cette photo ne peut pas être lue. Essayez-en une autre."); } }
+});
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("button"); if (!b || !D) return; const d = b.dataset;
+  if (d.vue) { if (d.vue === "bilan" && vue !== "bilan") jour = null; montrer(d.vue); }
+  else if (d.cuisine) { if (d.cuisine !== "bloquee" || confirm("Arrêter les nouvelles commandes ? Les clients verront que la cuisine est débordée.")) regler("cuisine", { cuisine: d.cuisine }, { normal: "La cuisine est revenue à la normale.", debordee: "L'attente annoncée est allongée.", bloquee: "Les nouvelles commandes sont arrêtées." }[d.cuisine]); }
+  else if (d.plus) regler("cuisine", { minutes_en_plus: +d.plus }, "Attente allongée de " + d.plus + " min.");
+  else if (d.genre) regler("genre", { genre: d.genre }, "Choix enregistré.");
+  else if (d.payer) {
+    const g = groupes().find(x => x.k === d.groupe); if (!g) return; const l = comptees(g), t = somme(l), montant = fcfa(t);
+    if (!l.length || !confirm(d.payer === "especes" ? `Avez-vous reçu ${montant} en espèces ? (${g.nom})` : `Avez-vous vérifié l'arrivée de ${montant} sur votre compte Mobile Money ? (${g.nom})`)) return;
+    if (await agir("maquis_encaisser", g.k, { ids: l.map(c => c.id), paiement: d.payer, total: t })) { l.forEach(c => { c.paye_le = new Date(Date.now() + ecart).toISOString(); c.paiement = d.payer; }); info(montant + " encaissés en " + MOYEN[d.payer] + "."); }
+    if (jeton) { dessiner(); relire(); }
+  }
+  else if (d.annuler) {
+    const c = D.commandes.find(x => x.id === d.annuler); if (!c || !confirm("Annuler l'encaissement de la commande n° " + c.numero + " ? Elle reviendra dans « À encaisser ».")) return;
+    if (await agir("maquis_encaisser", c.id, { ids: [c.id], paiement: null })) { c.paye_le = c.paiement = null; info("Encaissement annulé."); }
+    if (jeton) { dessiner(); relire(); }
+  }
+  else if (d.fini) { const p = D.plats.find(x => x.id === d.fini); if (p && await agir("maquis_plat", p.id, { id: p.id, disponible: !p.disponible })) { p.disponible = !p.disponible; info(p.nom + (p.disponible ? " : remis en vente." : " : marqué fini.")); } if (jeton) { dessiner(); relire(); } }
+  else if (d.modifier) ouvrirPlat(d.modifier);
+  else if (d.jour) { const j = new Date(jour + "T12:00:00Z"); j.setUTCDate(j.getUTCDate() + +d.jour); jour = j.toISOString().slice(0, 10); lireBilan(); }
+  else if (d.code) { const c = $("r-" + d.code); if (!confirm("Changer ce code ? Notez-le bien : " + c.value)) return; if (await agir("maquis_code", "code", { role: d.code, code: c.value.trim() })) { c.value = ""; info("Code changé."); } }
+  else if (b.id === "f-garder") garderPlat();
+  else if (b.id === "f-retirer") { if (confirm("Retirer « " + plat.nom + " » du menu ?") && await agir("maquis_plat", plat.id, { id: plat.id, actif: false })) { info(plat.nom + " : retiré du menu."); await relire(); if (jeton) montrer("menu"); } }
+  else if (b.id === "r-garder") {
+    const n = $("r-tables").value.trim(), nom = $("r-nom").value.trim();
+    if (nom.length < 2) return info("Écrivez le nom de l'établissement."); if (!/^\d{1,3}$/.test(n) || +n < 1 || +n > 100) return info("Indiquez entre 1 et 100 tables.");
+    if (+n < D.tables.length && !confirm("Garder seulement " + n + " tables ? Les QR codes des autres ne marcheront plus.")) return;
+    regler("nom", { nom, tables: +n }, "Réglages enregistrés.");
+  }
+  else if (b.id === "r-sortir") sortir("Écran fermé.");
+  else if (b.id === "q-imprimer") print();
+});
+
+demarrerPoste({
+  role: "gerant", titre: "Gérant", demande: "Code du gérant", lire: "maquis_gerant", coupure: "les informations ne sont plus à jour", muet: true,
+  recevoir(r) { const premier = !D; D = r; rangerPhotos(r.plats); $("nav").hidden = false; premier ? montrer("caisse") : $("liste").hidden = !(vue === "caisse" || vue === "menu"); return false; },
+  dessiner, vider() { D = null; $("nav").hidden = true; for (const x of ["bilan", "reglages", "plat", "qr"]) { $("v-" + x).hidden = true; $("v-" + x).innerHTML = ""; } }, attend: () => false
+});
+</script>
+</body>
+</html>

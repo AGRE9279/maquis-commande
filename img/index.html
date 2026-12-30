@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2e1a0f">
+<meta name="robots" content="noindex">
+<title>Commander</title>
+<style>
+:root{--fond:#fdf1e2;--carte:#fff8ef;--creme:#f6e2c6;--bord:#e6cfae;--orange:#c9480f;--brun:#2e1a0f;--doux:#6d5440;--vert:#23803a;--rouge:#b3261e}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--fond);color:var(--brun);font:17px/1.4 "Segoe UI",Roboto,system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid #e29a1f;outline-offset:2px}
+[hidden]{display:none!important}
+.page{max-width:560px;margin:0 auto;padding:0 14px 120px}
+header{background:var(--brun);color:#fff8ef}
+header div{max-width:560px;margin:0 auto;padding:16px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:23px;line-height:1.15;font-weight:800}
+.table{background:var(--fond);color:var(--brun);border-radius:10px;padding:6px 14px;text-align:center;font-size:14px;line-height:1.1;flex:none}
+.table b{display:block;font-size:28px;font-weight:800}
+.avis{border-radius:12px;padding:13px 14px;margin-top:14px;background:var(--creme);font-weight:600}
+.avis.mal{background:#fbdcd6;color:#7d150f}
+.avis button{display:block;margin-top:8px;text-decoration:underline;font-weight:700;min-height:44px}
+.encours{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;min-height:56px;margin-top:14px;padding:10px 14px;border-radius:12px;background:#dcebd2;color:#174d25;font-weight:700;text-align:left}
+.onglets{display:grid;grid-template-columns:1fr 1fr;margin-top:14px;background:var(--creme);border-radius:12px;padding:4px}
+.onglets button{min-height:50px;border-radius:9px;font-weight:700;font-size:18px}
+.onglets [aria-pressed=true]{background:var(--brun);color:#fff8ef}
+.plat{display:grid;grid-template-columns:104px 1fr;gap:13px;padding:14px 0;border-bottom:1px solid var(--bord)}
+.plat img{width:104px;height:104px;object-fit:cover;border-radius:12px;background:var(--creme)}
+.plat h2{font-size:18px;line-height:1.25;font-weight:700}
+.att{color:var(--doux);font-size:15px}
+.bas{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap}
+.prix{font-weight:800;font-size:21px;white-space:nowrap}
+.plat.fini img{filter:grayscale(1);opacity:.55}
+.plat.fini h2,.plat.fini .prix{color:var(--doux)}
+.mot-fini{background:#e4d8c8;color:#54402f;font-weight:800;border-radius:10px;padding:10px 18px}
+.plus{background:var(--orange);color:#fff;font-weight:700;border-radius:10px;min-height:48px;padding:0 18px}
+.qte{display:flex;align-items:center;background:var(--creme);border-radius:10px}
+.qte button{width:48px;height:48px;font-size:26px;font-weight:700;line-height:1}
+.qte b{min-width:28px;text-align:center;font-size:19px}
+.pied{position:fixed;left:0;right:0;bottom:0;background:var(--fond);border-top:1px solid var(--bord);padding:12px 14px calc(12px + env(safe-area-inset-bottom));z-index:5}
+.pied>*{max-width:532px;margin:0 auto}
+.gros{display:flex;width:100%;min-height:58px;align-items:center;justify-content:center;gap:12px;border-radius:14px;background:var(--orange);color:#fff;font-weight:800;font-size:19px;padding:10px 18px}
+.gros.entre{justify-content:space-between}
+.gros:disabled{background:#d9cbb8;color:#54402f;cursor:default}
+.second{display:block;width:100%;min-height:54px;margin-top:12px;border:2px solid var(--brun);border-radius:14px;font-weight:700;font-size:18px}
+.second.rouge{border-color:var(--rouge);color:var(--rouge)}
+.retour{min-height:52px;font-weight:700;font-size:17px;margin-top:6px}
+h2.titre{font-size:26px;font-weight:800;line-height:1.2;margin:4px 0 6px}
+h3{font-size:19px;margin:24px 0 10px}
+.ligne{padding:14px 0;border-bottom:1px solid var(--bord)}
+.ligne .haut{display:flex;justify-content:space-between;gap:10px;font-weight:700}
+.ligne .bas input{flex:1 1 170px}
+label{display:block;font-weight:600;margin-top:12px}
+input{width:100%;min-height:50px;border:1.5px solid #c9ab82;border-radius:10px;background:#fff;padding:10px 12px;font-size:17px}
+.modes{display:grid;gap:8px}
+.modes button{min-height:54px;border:2px solid var(--bord);border-radius:12px;background:var(--carte);font-weight:700;text-align:left;padding:8px 16px}
+.modes [aria-pressed=true]{border-color:var(--orange);background:#ffe6d5}
+.total{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;font-weight:700;margin-top:22px}
+.total b{font-size:32px;font-weight:800}
+.numero{background:var(--brun);color:#fff8ef;border-radius:16px;text-align:center;padding:18px;margin-top:14px}
+.numero b{display:block;font-size:68px;line-height:1.05;font-weight:800}
+.etapes{list-style:none;margin:20px 0}
+.etapes li{position:relative;padding:0 0 20px 44px;color:var(--doux);font-size:18px;min-height:46px}
+.etapes li::before{content:"";position:absolute;left:4px;top:1px;width:24px;height:24px;border-radius:50%;border:3px solid #cdb595;background:var(--fond);z-index:1}
+.etapes li:not(:last-child)::after{content:"";position:absolute;left:14.5px;top:20px;bottom:-2px;width:3px;background:#cdb595}
+.etapes .fait::before{background:var(--vert);border-color:var(--vert)}
+.etapes .fait::after{background:var(--vert)!important}
+.etapes .la{color:var(--brun);font-weight:800;font-size:21px}
+.etapes .la::before{background:var(--orange);border-color:var(--orange)}
+.etapes small{display:block;font-size:16px;font-weight:400}
+.recap div{display:flex;justify-content:space-between;gap:10px;padding:5px 0}
+.recap small{display:block;color:var(--doux);font-size:15px}
+.aides{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.aides button{min-height:52px;border:2px solid var(--brun);border-radius:12px;font-weight:700;font-size:16px;line-height:1.2;padding:6px}
+.aides button:only-child{grid-column:1/-1}
+.aides button:disabled{border-color:#23803a;color:#174d25;background:#dcebd2}
+.centre{text-align:center;padding-top:40px}
+.centre p{margin:10px 0 24px}
+</style>
+</head>
+<body>
+<header><div><h1 id="nom">Commander</h1><span class="table" id="table" hidden></span></div></header>
+<main class="page">
+  <div class="aides" id="aides" hidden><button id="appeler">Appeler le serveur</button><button id="signaler">Signaler un problème</button></div>
+  <div id="avis-aide" role="status"></div>
+
+  <section id="e-message" class="centre"><h2 class="titre" id="msg-titre">Chargement du menu…</h2><p id="msg-texte"></p>
+    <button class="gros" id="msg-bouton" hidden>Réessayer</button></section>
+
+  <section id="e-menu" hidden>
+    <div id="avis-menu"></div><div id="en-cours"></div>
+    <div class="onglets" id="onglets" hidden><button data-cote="maquis">Maquis</button><button data-cote="restaurant">Restaurant</button></div>
+    <div id="plats"></div>
+  </section>
+
+  <section id="e-panier" hidden>
+    <button class="retour" data-aller="menu">‹ Retour au menu</button>
+    <h2 class="titre">Votre commande</h2>
+    <div id="avis-panier" role="alert"></div>
+    <div id="lignes"></div>
+    <div id="suite">
+      <h3>Comment voulez-vous manger ?</h3>
+      <div class="modes" id="modes"><button data-mode="sur_place">Sur place</button><button data-mode="emporter">À emporter</button><button data-mode="livraison">En livraison</button></div>
+      <div id="champs">
+        <label id="l-nom">Votre nom<input id="c-nom" maxlength="60" autocomplete="name"></label>
+        <div id="l-livraison">
+          <label>Votre téléphone<input id="c-tel" type="tel" inputmode="tel" maxlength="20" autocomplete="tel"></label>
+          <label>Votre quartier<input id="c-quartier" maxlength="100" placeholder="Quartier et repère"></label>
+        </div>
+      </div>
+      <div class="total"><span>Total à payer</span><b id="total"></b></div>
+      <p class="att" id="attente"></p>
+      <p class="att" id="frais">Les frais de livraison ne sont pas compris. Le maquis vous les indiquera.</p>
+    </div>
+  </section>
+
+  <section id="e-nonpartie" class="centre" hidden>
+    <h2 class="titre">Votre commande n'est pas partie</h2>
+    <p>Internet est coupé ou trop faible, et le maquis n'a pas confirmé. Vérifiez votre connexion, puis renvoyez. Même renvoyée plusieurs fois, elle ne compte qu'une seule fois.</p>
+    <p class="avis mal" id="np-avis" role="alert" hidden></p>
+    <button class="gros" id="renvoyer" style="margin-top:18px">Renvoyer la commande</button>
+    <button class="second" id="modifier">Modifier ou abandonner</button>
+  </section>
+
+  <section id="e-probleme" hidden>
+    <button class="retour" id="pb-retour">‹ Retour</button>
+    <h2 class="titre">Quel est le problème ?</h2>
+    <div id="avis-pb" role="alert"></div>
+    <div class="modes" id="pb-choix"><button>Attente trop longue</button><button>Il manque un plat</button><button>Ce n'est pas ma commande</button><button>Erreur dans l'addition</button><button>Autre problème</button></div>
+    <label>Précisez si besoin<input id="pb-texte" maxlength="150"></label>
+    <button class="gros" id="pb-envoyer" style="margin-top:18px">Prévenir le serveur</button>
+  </section>
+
+  <section id="e-suivi" hidden>
+    <button class="retour" data-aller="menu">‹ Retour au menu</button>
+    <div id="suivi"></div>
+  </section>
+</main>
+<div class="pied" id="pied" hidden><button class="gros" id="action"></button></div>
+
+<script src="commun.js"></script>
+<script>
+const url = new URLSearchParams(location.search), M = url.get("m") || "", T = url.get("t") || "";
+const COFFRE = "maquis-qr:" + M;
+/* Ce que le téléphone garde : panier, commande pas encore confirmée, commandes envoyées, dernier menu vu */
+let garde = { panier: [], attente: null, commandes: [], menus: {} };
+try { garde = Object.assign(garde, JSON.parse(localStorage.getItem(COFFRE) || "{}")); } catch (e) {}
+garde.commandes = garde.commandes.filter(c => Date.now() - c.quand < 12 * 3600e3);
+const garder = () => { try { localStorage.setItem(COFFRE, JSON.stringify(garde)); } catch (e) {} };
+
+let menu = null, horsLigne = false, cote = "maquis", mode = null, ecran = "message", suivie = null, fiche = null, envoi = false, minuteur;
+const FINIS = ["servie", "livree", "annulee", "refusee"];
+const trouver = l => menu.plats.find(p => p.id === l.plat && p.cote === l.cote);
+const total = () => garde.panier.reduce((s, l) => s + (trouver(l) || { prix: 0 }).prix * l.quantite, 0);
+const nombre = () => garde.panier.reduce((s, l) => s + l.quantite, 0);
+const nomCote = c => c === "maquis" ? "Maquis" : "Restaurant";
+
+function aller(e, sansHistorique) {
+  ecran = e;
+  for (const s of ["message", "menu", "panier", "nonpartie", "suivi", "probleme"]) $("e-" + s).hidden = s !== e;
+  if (!sansHistorique) history.pushState({ e, suivie }, "");
+  dessiner(); scrollTo(0, 0);
+}
+addEventListener("popstate", ev => {
+  const s = ev.state || { e: "menu" };
+  if (garde.attente) return aller("nonpartie", true);
+  if (s.e === "suivi" && s.suivie) return ouvrirSuivi(s.suivie, true);
+  aller(menu ? (s.e === "panier" ? "panier" : "menu") : "message", true);
+});
+
+function message(titre, texte, bouton) {
+  $("msg-titre").textContent = titre; $("msg-texte").textContent = texte; $("msg-bouton").hidden = !bouton;
+  aller("message", true);
+}
+
+async function chargerMenu() {
+  try {
+    const r = await appeler("maquis_menu", { maquis: M, table: T });
+    if (!r.ok) { menu = null; return r; }
+    menu = r; horsLigne = false; garde.menus = { [T]: r }; garder(); rangerPhotos(r.plats);
+  } catch (e) { horsLigne = true; if (!menu) menu = garde.menus[T] || null; }
+  if (menu) {
+    if (menu.genre !== "deux") cote = menu.genre;
+    document.title = menu.nom; $("nom").textContent = menu.nom;
+    $("table").hidden = !menu.table; $("table").innerHTML = "Table<b>" + net(menu.table) + "</b>";
+    if (mode === "sur_place" && !menu.table) mode = null;
+    if (!mode && menu.table) mode = "sur_place";
+    if (ecran === "menu" || ecran === "panier" && document.activeElement.tagName !== "INPUT") dessiner();
+  }
+  return menu;
+}
+
+function avisCuisine() {
+  if (horsLigne) return '<p class="avis mal">Pas d\'Internet. Ce menu n\'est peut-être plus à jour.<button data-relire>Réessayer</button></p>';
+  if (menu.cuisine === "bloquee") return '<p class="avis mal">La cuisine est débordée. Elle ne prend plus de commandes pour le moment.</p>';
+  if (menu.cuisine === "debordee") return '<p class="avis">Il y a beaucoup de monde : l\'attente est plus longue que d\'habitude.</p>';
+  return "";
+}
+const boutonsQte = (l, i) => `<span class="qte"><button data-moins="${i}" aria-label="Enlever un">−</button><b>${l.quantite}</b><button data-ajout="${i}" aria-label="Ajouter un"${l.quantite > 19 ? " disabled" : ""}>+</button></span>`;
+
+function dessiner() {
+  /* Appeler : il faut une table. Signaler : une table ou une commande ouverte. */
+  const ici = ecran === "menu" && menu && menu.table || ecran === "suivi";
+  $("aides").hidden = !ici; $("appeler").hidden = !(menu && menu.table); if (!ici) $("avis-aide").innerHTML = "";
+  const pied = $("pied"), action = $("action");
+  pied.hidden = true; action.disabled = false; action.className = "gros";
+  if (ecran === "menu") {
+    $("avis-menu").innerHTML = avisCuisine();
+    $("en-cours").innerHTML = garde.commandes.filter(c => !FINIS.includes(c.statut)).map(c =>
+      `<button class="encours" data-suivre="${net(c.cle)}"><span>Commande n° ${net(c.numero)} : ${net(etat(c.statut, c.mode))}</span><span>Suivre ›</span></button>`).join("");
+    $("onglets").hidden = menu.genre !== "deux";
+    document.querySelectorAll("[data-cote]").forEach(b => b.setAttribute("aria-pressed", b.dataset.cote === cote));
+    const liste = menu.plats.filter(p => p.cote === cote).sort((a, b) => a.fini - b.fini);
+    $("plats").innerHTML = liste.map(p => {
+      const i = garde.panier.findIndex(l => l.plat === p.id && l.cote === p.cote);
+      return `<article class="plat${p.fini ? " fini" : ""}"><img ${imagePlat(p)} alt="" loading="lazy" width="104" height="104">
+        <div><h2>${net(p.nom)}</h2>${p.description ? `<p class="att">${net(p.description)}</p>` : ""}<p class="att">Attente : environ ${net(p.minutes)} min${p.sur_place && menu.table ? ", sur place seulement" : ""}</p>
+        <div class="bas"><span class="prix">${fcfa(p.prix)}</span>${p.fini ? '<span class="mot-fini">Fini</span>'
+          : p.sur_place && !menu.table ? '<span class="mot-fini">Sur place seulement</span>'
+          : i >= 0 ? boutonsQte(garde.panier[i], i) : `<button class="plus" data-prendre="${net(p.id)}">Ajouter</button>`}</div></div></article>`;
+    }).join("") || '<p class="centre">Aucun plat pour le moment.</p>';
+    if (garde.panier.length) {
+      pied.hidden = false; action.className = "gros entre";
+      action.innerHTML = `<span>Voir ma commande (${nombre()})</span><span>${fcfa(total())}</span>`;
+    }
+  }
+  if (ecran === "panier") {
+    const plein = garde.panier.length > 0;
+    let souci = false, minutes = 0;
+    $("lignes").innerHTML = plein ? garde.panier.map((l, i) => {
+      const p = trouver(l), ici = p && p.sur_place && mode !== "sur_place", mal = !p || p.fini || ici; if (mal) souci = true; else minutes = Math.max(minutes, p.minutes);
+      return `<div class="ligne"><div class="haut"><span>${net(l.nom)}${menu.genre === "deux" ? ` <span class="att">(${nomCote(l.cote)})</span>` : ""}</span><span>${mal ? "" : fcfa(p.prix * l.quantite)}</span></div>
+        ${mal ? `<div class="bas"><span class="mot-fini">${!p ? "Retiré du menu" : p.fini ? "Fini" : "Sur place seulement"}</span><button class="plus" data-retirer="${i}">Retirer</button></div>`
+        : `<div class="bas">${boutonsQte(l, i)}<input data-remarque="${i}" maxlength="140" aria-label="Remarque pour ${net(l.nom)}" placeholder="Ex. : sans piment" value="${net(l.remarque)}"></div>`}</div>`;
+    }).join("") : '<p class="centre">Votre panier est vide.</p>';
+    $("suite").hidden = !plein;
+    document.querySelectorAll("[data-mode]").forEach(b => { b.setAttribute("aria-pressed", b.dataset.mode === mode); b.hidden = b.dataset.mode === "sur_place" && !menu.table; });
+    $("l-livraison").hidden = mode !== "livraison";
+    $("l-nom").hidden = !(mode === "livraison" || mode === "emporter" && !menu.table);
+    $("total").textContent = fcfa(total());
+    $("attente").textContent = minutes ? "Attente estimée : environ " + minutes + " min" : "";
+    $("frais").hidden = mode !== "livraison";
+    if (plein) {
+      pied.hidden = false;
+      const bloque = menu.cuisine === "bloquee";
+      action.disabled = envoi || souci || bloque;
+      action.textContent = envoi ? "Envoi en cours…" : bloque ? "Commandes arrêtées pour le moment" : souci ? "Retirez ce qui n'est pas possible" : "";
+      if (!action.textContent) { action.className = "gros entre"; action.innerHTML = "<span>Envoyer ma commande</span><span>" + fcfa(total()) + "</span>"; }
+    }
+  }
+}
+
+function avisPanier(t) { $("avis-panier").innerHTML = t ? `<p class="avis mal">${net(t)}</p>` : ""; if (t) scrollTo(0, 0); }
+
+function envoyer() {
+  const nom = $("c-nom").value.trim(), tel = $("c-tel").value.trim(), quartier = $("c-quartier").value.trim();
+  if (!mode) return avisPanier("Choisissez : à emporter ou en livraison.");
+  if (!$("l-nom").hidden && !nom) return avisPanier("Indiquez votre nom.");
+  if (mode === "livraison" && !/^\+?\d{8,15}$/.test(tel.replace(/[^\d+]/g, ""))) return avisPanier("Indiquez un numéro de téléphone correct.");
+  if (mode === "livraison" && !quartier) return avisPanier("Indiquez votre quartier.");
+  avisPanier("");
+  /* La clé est créée une seule fois et gardée avant l'envoi : renvoyer ne crée jamais de doublon */
+  garde.attente = { maquis: M, table: T, cle: identifiant(), mode, total: total(), lignes: garde.panier };
+  if (!$("l-nom").hidden) garde.attente.nom = nom;
+  if (mode === "livraison") Object.assign(garde.attente, { telephone: tel, quartier });
+  garder(); expedier();
+}
+async function expedier() {
+  if (envoi || !garde.attente) return;
+  envoi = true; $("renvoyer").disabled = $("modifier").disabled = true; $("renvoyer").textContent = "Envoi en cours…"; $("np-avis").hidden = true; dessiner();
+  let r = null;
+  try { r = await appeler("maquis_commander", garde.attente); } catch (e) {}
+  envoi = false; $("renvoyer").disabled = $("modifier").disabled = false; $("renvoyer").textContent = "Renvoyer la commande";
+  if (!r) {
+    if (ecran === "nonpartie") { $("np-avis").textContent = "Toujours pas de réponse. Réessayez, ou appelez un serveur."; $("np-avis").hidden = false; }
+    return aller("nonpartie", ecran === "nonpartie");
+  }
+  if (r.ok) return partie(r);
+  garde.attente = null; garder();
+  await chargerMenu();
+  if (!menu) return message("Impossible de commander", r.message);
+  aller("panier", ecran === "panier"); avisPanier(r.message);
+}
+function partie(r) {
+  const cle = garde.attente.cle;
+  garde.commandes.unshift({ cle, numero: r.numero, statut: r.statut, mode: r.mode, quand: Date.now() });
+  garde.panier = []; garde.attente = null; garder();
+  ouvrirSuivi(cle, false, r);
+}
+$("renvoyer").onclick = expedier;
+$("modifier").onclick = async () => {
+  /* Avant de rendre le panier, on vérifie que la commande n'est pas arrivée quand même */
+  $("modifier").disabled = true;
+  try {
+    const r = await appeler("maquis_suivi", { maquis: M, cle: garde.attente.cle });
+    if (r.ok) partie(r);
+    else { garde.attente = null; garder(); await chargerMenu(); menu ? aller("panier") : demarrer(); }
+  } catch (e) { $("np-avis").textContent = "Il faut Internet pour vérifier que la commande n'est pas déjà arrivée. Réessayez dans un instant."; $("np-avis").hidden = false; }
+  $("modifier").disabled = false;
+};
+
+/* Suivi */
+const etat = (s, m) => ({ recue: "reçue", acceptee: "acceptée", preparation: "en préparation", prete: "prête", servie: m === "emporter" ? "remise" : "servie", livree: "livrée", annulee: "annulée", refusee: "refusée" })[s] || s;
+function ouvrirSuivi(cle, sansHistorique, r) {
+  suivie = cle; fiche = r || null; $("suivi").innerHTML = '<p class="centre">Chargement…</p>';
+  aller("suivi", sansHistorique); r ? dessinerSuivi() : 0; relire(!!r);
+}
+async function relire(attendre) {
+  clearTimeout(minuteur);
+  const cle = suivie;
+  if (!attendre && !document.hidden) {
+    let coupe = false;
+    try {
+      const r = await appeler("maquis_suivi", { maquis: M, cle });
+      if (cle !== suivie || ecran !== "suivi") return;
+      if (!r.ok) { $("suivi").innerHTML = `<p class="avis mal">${net(r.message)}</p>`; return; }
+      fiche = r; const c = garde.commandes.find(x => x.cle === cle); if (c) { c.statut = r.statut; garder(); }
+    } catch (e) { coupe = true; }
+    if (cle !== suivie || ecran !== "suivi") return;
+    dessinerSuivi(coupe);
+  }
+  clearTimeout(minuteur);
+  if (ecran === "suivi" && !(fiche && FINIS.includes(fiche.statut))) minuteur = setTimeout(relire, 8000);
+}
+function dessinerSuivi(coupe) {
+  const f = fiche, alerte = coupe ? '<p class="avis mal">Pas d\'Internet : le suivi reprendra tout seul.' + (f ? " Votre commande est bien enregistrée." : "") + "</p>" : "";
+  if (!f) { $("suivi").innerHTML = alerte; return; }
+  const fin = f.mode === "livraison" ? "livree" : "servie", ordre = ["recue", "acceptee", "preparation", "prete", fin], n = ordre.indexOf(f.statut);
+  const aide = { recue: "Le maquis va bientôt vous répondre.", acceptee: "Votre commande attend son tour en cuisine.", preparation: "Vos plats sont en train d'être préparés.",
+    prete: f.mode === "livraison" ? "Le livreur va partir." : f.mode === "emporter" ? "Venez la récupérer." : "Le serveur arrive à votre table.", servie: "Bon appétit !", livree: "Bon appétit !" };
+  const corps = f.statut === "annulee" ? '<p class="avis mal">Vous avez annulé cette commande. Rien n\'est à payer.</p>'
+    : f.statut === "refusee" ? '<p class="avis mal">Le maquis ne peut pas prendre cette commande. Appelez un serveur pour en savoir plus.</p>'
+    : '<ol class="etapes" aria-live="polite">' + ordre.map((s, i) => { const t = etat(s, f.mode);
+        return `<li class="${i < n || n === 4 ? "fait" : ""}${i === n ? " la" : ""}">${t[0].toUpperCase() + t.slice(1)}${i === n ? `<small>${aide[s]}</small>` : ""}</li>`; }).join("") + "</ol>";
+  const deux = new Set(f.lignes.map(l => l.cote)).size > 1;
+  $("suivi").innerHTML = alerte + `<div class="numero">Commande n°<b>${net(f.numero)}</b>${f.table ? "Table " + net(f.table) + ", " : ""}envoyée à ${heure(f.cree_le)}${n >= 0 && n < 3 ? "<br>Attente estimée : environ " + net(f.minutes) + " min" : ""}</div>${corps}
+    <div class="recap">${f.lignes.map(l => `<div><span>${net(l.quantite)} × ${net(l.nom)}${deux ? ` (${nomCote(l.cote)})` : ""}${l.remarque ? `<small>${net(l.remarque)}</small>` : ""}</span><span>${fcfa(l.prix * l.quantite)}</span></div>`).join("")}</div>
+    <div class="total"><span>Total</span><b>${fcfa(f.total)}</b></div>
+    <button class="second" data-aller="menu">Commander autre chose</button>${f.annulable ? '<button class="second rouge" data-annuler>Annuler la commande</button>' : ""}`;
+}
+async function annuler(b) {
+  if (!confirm("Annuler cette commande ?")) return;
+  b.disabled = true;
+  let r; try { r = await appeler("maquis_annuler", { maquis: M, cle: suivie }); } catch (e) { alert("Pas d'Internet : la commande n'est pas annulée. Réessayez."); b.disabled = false; return; }
+  if (!r.ok) alert(r.message);
+  relire();
+}
+
+/* Appels et problèmes */
+async function prevenir(genre, message) {
+  try { return await appeler("maquis_signaler", { maquis: M, table: T, cle: ecranAvant === "suivi" ? suivie : "", genre, message }); }
+  catch (e) { return { ok: false, message: "Pas d'Internet : le serveur n'est pas prévenu. Réessayez ou faites-lui signe." }; }
+}
+let ecranAvant = "menu", choixPb = "";
+const avisAide = (t, mal) => { $("avis-aide").innerHTML = `<p class="avis${mal ? " mal" : ""}">${net(t)}</p>`; clearTimeout(avisAide.m); avisAide.m = setTimeout(() => { $("avis-aide").innerHTML = ""; }, 15000); };
+$("appeler").onclick = async () => {
+  const b = $("appeler"); ecranAvant = ecran; b.disabled = true; b.textContent = "Appel en cours…";
+  const r = await prevenir("appel", "");
+  if (!r.ok) { b.disabled = false; b.textContent = "Appeler le serveur"; return avisAide(r.message, true); }
+  b.textContent = "Serveur prévenu"; avisAide(r.deja ? "Le serveur est déjà prévenu. Il arrive dès que possible." : "Le serveur est prévenu.");
+  setTimeout(() => { b.disabled = false; b.textContent = "Appeler le serveur"; }, 60000);
+};
+const montrerChoix = () => document.querySelectorAll("#pb-choix button").forEach(b => b.setAttribute("aria-pressed", b.textContent === choixPb));
+$("signaler").onclick = () => { ecranAvant = ecran; choixPb = ""; $("pb-texte").value = ""; $("avis-pb").innerHTML = ""; montrerChoix(); aller("probleme"); };
+$("pb-choix").onclick = ev => { const b = ev.target.closest("button"); if (b) { choixPb = b.textContent; montrerChoix(); } };
+$("pb-retour").onclick = () => history.back();
+$("pb-envoyer").onclick = async () => {
+  const t = $("pb-texte").value.trim(), erreur = m => { $("avis-pb").innerHTML = `<p class="avis mal" style="margin-bottom:14px">${net(m)}</p>`; scrollTo(0, 0); };
+  if (!choixPb && !t) return erreur("Choisissez un problème ou écrivez-le.");
+  const b = $("pb-envoyer"); b.disabled = true; b.textContent = "Envoi en cours…";
+  const r = await prevenir("probleme", choixPb && t ? choixPb + " : " + t : choixPb || t);
+  b.disabled = false; b.textContent = "Prévenir le serveur";
+  if (!r.ok) return erreur(r.message);
+  if (ecran === "probleme") history.back();
+  setTimeout(() => avisAide("Le serveur est prévenu de votre problème."), 200);
+};
+
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return; const d = b.dataset;
+  if (envoi) return;
+  if (d.aller) { aller(menu ? d.aller : "message"); chargerMenu(); }
+  else if (d.cote) { cote = d.cote; dessiner(); }
+  else if (d.mode) { mode = d.mode; avisPanier(""); dessiner(); }
+  else if (d.prendre) { const p = menu.plats.find(x => x.id === d.prendre && x.cote === cote); garde.panier.push({ plat: p.id, cote, nom: p.nom, quantite: 1, remarque: "" }); garder(); dessiner(); }
+  else if (d.ajout) { garde.panier[d.ajout].quantite++; garder(); dessiner(); }
+  else if (d.moins) { if (--garde.panier[d.moins].quantite < 1) garde.panier.splice(d.moins, 1); garder(); dessiner(); }
+  else if (d.retirer) { garde.panier.splice(d.retirer, 1); garder(); avisPanier(""); dessiner(); }
+  else if (d.suivre) ouvrirSuivi(d.suivre);
+  else if ("relire" in d) chargerMenu();
+  else if ("annuler" in d) annuler(b);
+});
+document.addEventListener("input", ev => { const i = ev.target.dataset.remarque; if (i !== undefined) { garde.panier[i].remarque = ev.target.value; garder(); } });
+document.addEventListener("error", ev => { if (ev.target.tagName === "IMG" && !ev.target.src.endsWith("plat.svg")) ev.target.src = "img/plat.svg"; }, true);
+$("action").onclick = () => ecran === "menu" ? (avisPanier(""), aller("panier"), chargerMenu()) : envoyer();
+$("msg-bouton").onclick = () => demarrer();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) ecran === "suivi" ? relire() : ecran === "menu" ? chargerMenu() : 0; });
+/* Le panier n'est pas redessiné pendant que le client écrit */
+setInterval(() => { if (!document.hidden && ecran === "menu") chargerMenu(); }, 60000);
+
+async function demarrer() {
+  if (!M) return message("Scannez le QR code", "Ouvrez l'appareil photo de votre téléphone et visez le QR code posé sur votre table.");
+  message("Chargement du menu…", "");
+  const r = await chargerMenu();
+  if (garde.attente) return aller("nonpartie", true);
+  if (!r) return message("Pas d'Internet", "Le menu ne peut pas s'afficher. Vérifiez votre connexion, puis réessayez.", true);
+  if (!menu) return message("QR code non reconnu", r.message);
+  aller("menu", true);
+}
+demarrer();
+</script>
+</body>
+</html>
