@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2e1a0f">
+<meta name="robots" content="noindex">
+<title>Cuisine</title>
+<link rel="stylesheet" href="poste.css">
+</head>
+<body>
+<main id="liste" hidden></main>
+<script src="commun.js"></script>
+<script src="poste.js"></script>
+<script>
+let commandes = [], genre = "", vues = null;
+const SUITE = { recue: ["Accepter", "acceptee"], acceptee: ["Commencer", "preparation"], preparation: ["Prête", "prete"] };
+const MOTS = { recue: "Nouvelle commande", acceptee: "Acceptée, à commencer", preparation: "En préparation", prete: "Prête" };
+const suite = c => SUITE[c.statut] || (c.mode === "livraison" ? ["Livrée", "livree"] : c.mode === "emporter" ? ["Remise au client", "servie"] : ["Servie", "servie"]);
+
+function dessiner() {
+  if (!pret) return;
+  const carte = c => {
+    const passe = minutesDepuis(c.cree_le), tard = c.statut !== "prete" && passe >= c.minutes, s = suite(c), gris = occupees.has(c.id) ? " disabled" : "";
+    return `<article class="carte ${c.statut}${c.statut === "recue" ? " nouvelle" : ""}${tard ? " retard" : ""}">
+      <div class="tete"><div><div class="ou">${net(lieu(c))}</div><div class="num">Commande n° ${net(c.numero)}, ${heure(c.cree_le)}${c.nom ? "<br>" + net(c.nom) : ""}</div></div>
+      <div class="temps">${passe} min<small>${tard ? "EN RETARD" : "prévu " + net(c.minutes) + " min"}</small></div></div>
+      <p class="etat">${MOTS[c.statut]}</p>${listePlats(c, genre)}
+      <button class="gros" data-id="${net(c.id)}" data-vers="${s[1]}"${gris}>${gris ? "…" : s[0]}</button>
+      ${c.statut === "recue" || c.statut === "acceptee" ? `<button class="refuser" data-id="${net(c.id)}" data-vers="refusee"${gris}>Refuser</button>` : ""}</article>`;
+  };
+  const ici = commandes.filter(c => MOTS[c.statut]);
+  const faire = ici.filter(c => c.statut !== "prete"), pretes = ici.filter(c => c.statut === "prete"), neuves = faire.filter(c => c.statut === "recue").length;
+  $("compte").textContent = faire.length + " à faire" + (neuves ? ", " + neuves + " à accepter" : "");
+  document.title = (neuves ? "(" + neuves + ") " : "") + "Cuisine";
+  afficher((faire.length ? `<div class="grille">${faire.map(carte).join("")}</div>` : '<p class="vide">Aucune commande à préparer.<br>Les nouvelles arrivent ici toutes seules.</p>')
+    + (pretes.length ? `<h2>Prêtes, à servir</h2><div class="grille">${pretes.map(carte).join("")}</div>` : ""));
+}
+$("liste").onclick = ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  const c = commandes.find(x => x.id === b.dataset.id); if (!c) return;
+  if (b.dataset.vers === "refusee" && !confirm("Refuser la commande n° " + c.numero + " (" + lieu(c) + ") ?")) return;
+  changer(c, b.dataset.vers);
+};
+demarrerPoste({
+  role: "cuisine", titre: "Cuisine", demande: "Code de la cuisine", lire: "maquis_cuisine", coupure: "les nouvelles commandes n'arrivent plus",
+  retours: { preparation: "acceptee", prete: "preparation", servie: "prete", livree: "prete" },
+  recevoir(r) {
+    commandes = r.commandes; genre = r.genre;
+    /* Sonne aussi pour une commande saisie par le serveur, déjà acceptée */
+    const neuf = commandes.some(c => (c.statut === "recue" || c.statut === "acceptee") && !(vues ? vues.has(c.id) : c.statut === "acceptee"));
+    vues = new Set([...(vues || []), ...commandes.map(c => c.id)]); return neuf;
+  },
+  dessiner, vider() { commandes = []; vues = null; }, attend: () => commandes.some(c => c.statut === "recue")
+});
+</script>
+</body>
+</html>
