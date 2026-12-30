@@ -93,7 +93,8 @@ let menu = null, saisie = false, envoi = false, attente = null, mode = "sur_plac
 try { attente = JSON.parse(localStorage.getItem(GARDE) || "null"); } catch (e) {}
 const garderAttente = a => { attente = a; try { a ? localStorage.setItem(GARDE, JSON.stringify(a)) : localStorage.removeItem(GARDE); } catch (e) {} };
 const cleDe = p => p.cote + "|" + p.id;
-const pris = () => (menu ? menu.plats : []).filter(p => choix[cleDe(p)] && choix[cleDe(p)].quantite);
+const permis = p => !p.fini && (mode === "sur_place" || !p.sur_place);
+const pris = () => (menu ? menu.plats : []).filter(p => permis(p) && choix[cleDe(p)] && choix[cleDe(p)].quantite);
 const total = () => pris().reduce((s, p) => s + p.prix * choix[cleDe(p)].quantite, 0);
 function mal(t) { $("s-mal").textContent = t || ""; $("s-mal").hidden = !t; if (t) scrollTo(0, 0); }
 function pied() {
@@ -120,8 +121,8 @@ function dessinerSaisie() {
   const cotes = menu ? ["maquis", "restaurant"].filter(c => menu.plats.some(p => p.cote === c)) : [];
   $("s-plats").innerHTML = !menu ? "<h2>Chargement du menu…</h2>" : cotes.map(co => `<h2>${cotes.length > 1 ? "Plats " + nomCote(co) : "Plats"}</h2>` + menu.plats.filter(p => p.cote === co).map(p => {
     const k = cleDe(p), x = choix[k] || {};
-    return `<div class="article"><div><span><b>${net(p.nom)}</b>${fcfa(p.prix)}</span>${p.fini ? '<span class="fini">Fini</span>' : `<span class="qte"><button data-moins="${net(k)}" aria-label="Enlever un ${net(p.nom)}">−</button><b>${x.quantite || 0}</b><button data-plus="${net(k)}" aria-label="Ajouter un ${net(p.nom)}">+</button></span>`}</div>
-      ${x.quantite ? `<input data-rem="${net(k)}" maxlength="140" placeholder="Remarque, ex. : sans piment" aria-label="Remarque pour ${net(p.nom)}" value="${net(x.remarque)}">` : ""}</div>`;
+    return `<div class="article"><div><span><b>${net(p.nom)}</b>${fcfa(p.prix)}</span>${!permis(p) ? `<span class="fini">${p.fini ? "Fini" : "Sur place"}</span>` : `<span class="qte"><button data-moins="${net(k)}" aria-label="Enlever un ${net(p.nom)}">−</button><b>${x.quantite || 0}</b><button data-plus="${net(k)}" aria-label="Ajouter un ${net(p.nom)}">+</button></span>`}</div>
+      ${x.quantite && permis(p) ? `<input data-rem="${net(k)}" maxlength="140" placeholder="Remarque, ex. : sans piment" aria-label="Remarque pour ${net(p.nom)}" value="${net(x.remarque)}">` : ""}</div>`;
   }).join("")).join("");
   pied();
 }

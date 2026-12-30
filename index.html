@@ -217,8 +217,9 @@ function dessiner() {
     $("plats").innerHTML = liste.map(p => {
       const i = garde.panier.findIndex(l => l.plat === p.id && l.cote === p.cote);
       return `<article class="plat${p.fini ? " fini" : ""}"><img ${imagePlat(p)} alt="" loading="lazy" width="104" height="104">
-        <div><h2>${net(p.nom)}</h2>${p.description ? `<p class="att">${net(p.description)}</p>` : ""}<p class="att">Attente : environ ${net(p.minutes)} min</p>
+        <div><h2>${net(p.nom)}</h2>${p.description ? `<p class="att">${net(p.description)}</p>` : ""}<p class="att">Attente : environ ${net(p.minutes)} min${p.sur_place && menu.table ? ", sur place seulement" : ""}</p>
         <div class="bas"><span class="prix">${fcfa(p.prix)}</span>${p.fini ? '<span class="mot-fini">Fini</span>'
+          : p.sur_place && !menu.table ? '<span class="mot-fini">Sur place seulement</span>'
           : i >= 0 ? boutonsQte(garde.panier[i], i) : `<button class="plus" data-prendre="${net(p.id)}">Ajouter</button>`}</div></div></article>`;
     }).join("") || '<p class="centre">Aucun plat pour le moment.</p>';
     if (garde.panier.length) {
@@ -230,9 +231,9 @@ function dessiner() {
     const plein = garde.panier.length > 0;
     let souci = false, minutes = 0;
     $("lignes").innerHTML = plein ? garde.panier.map((l, i) => {
-      const p = trouver(l), mal = !p || p.fini; if (mal) souci = true; else minutes = Math.max(minutes, p.minutes);
+      const p = trouver(l), ici = p && p.sur_place && mode !== "sur_place", mal = !p || p.fini || ici; if (mal) souci = true; else minutes = Math.max(minutes, p.minutes);
       return `<div class="ligne"><div class="haut"><span>${net(l.nom)}${menu.genre === "deux" ? ` <span class="att">(${nomCote(l.cote)})</span>` : ""}</span><span>${mal ? "" : fcfa(p.prix * l.quantite)}</span></div>
-        ${mal ? `<div class="bas"><span class="mot-fini">${p ? "Fini" : "Retiré du menu"}</span><button class="plus" data-retirer="${i}">Retirer</button></div>`
+        ${mal ? `<div class="bas"><span class="mot-fini">${!p ? "Retiré du menu" : p.fini ? "Fini" : "Sur place seulement"}</span><button class="plus" data-retirer="${i}">Retirer</button></div>`
         : `<div class="bas">${boutonsQte(l, i)}<input data-remarque="${i}" maxlength="140" aria-label="Remarque pour ${net(l.nom)}" placeholder="Ex. : sans piment" value="${net(l.remarque)}"></div>`}</div>`;
     }).join("") : '<p class="centre">Votre panier est vide.</p>';
     $("suite").hidden = !plein;
@@ -246,7 +247,7 @@ function dessiner() {
       pied.hidden = false;
       const bloque = menu.cuisine === "bloquee";
       action.disabled = envoi || souci || bloque;
-      action.textContent = envoi ? "Envoi en cours…" : bloque ? "Commandes arrêtées pour le moment" : souci ? "Retirez les plats finis" : "";
+      action.textContent = envoi ? "Envoi en cours…" : bloque ? "Commandes arrêtées pour le moment" : souci ? "Retirez ce qui n'est pas possible" : "";
       if (!action.textContent) { action.className = "gros entre"; action.innerHTML = "<span>Envoyer ma commande</span><span>" + fcfa(total()) + "</span>"; }
     }
   }
