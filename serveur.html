@@ -3,46 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2e1a0f">
+<meta name="theme-color" content="#1739b8">
 <meta name="robots" content="noindex">
 <title>Serveur</title>
+<link rel="stylesheet" href="commun.css">
 <link rel="stylesheet" href="poste.css">
 <style>
-.appel{border-color:var(--orange);background:#ffe6d5}.appel .gros{background:var(--brun)}
-.probleme{border-color:var(--rouge);background:#fbdcd6}.probleme .gros{background:var(--rouge)}
+.appel,.probleme{border:0;border-radius:10px;background:var(--clair);padding:14px;margin:8px 0}.probleme{background:var(--fondmal)}.probleme .gros{background:var(--rouge)}
 .texte{font-size:21px;font-weight:700;margin:8px 0 12px;overflow-wrap:anywhere}
-.livrer{background:var(--creme);border-radius:10px;padding:10px 12px;margin-top:10px;overflow-wrap:anywhere}
-.livrer a{display:inline-block;color:var(--brun);font-weight:800;font-size:22px;padding:8px 0}
-.suite{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--bord)}
-.suite b{font-weight:700}.suite span:last-child{text-align:right}
+.livrer{background:var(--clair);border-radius:10px;padding:10px 12px;margin-top:10px;overflow-wrap:anywhere}
+.livrer a{display:inline-block;color:var(--bleu);font-weight:800;font-size:22px;padding:8px 0}
+.suite{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--trait)}.suite span:last-child{text-align:right}
 .tard{color:var(--rouge);font-weight:800}
-.pied{position:fixed;left:0;right:0;bottom:0;background:var(--fond);border-top:1px solid var(--bord);padding:10px 14px calc(10px + env(safe-area-inset-bottom));z-index:5}
-.pied .gros{max-width:560px;margin:0 auto}
 #info{bottom:104px}main{margin-bottom:180px}
-#saisie{max-width:560px;margin:0 auto 130px;padding:6px 14px}
-.lien{min-height:50px;font-weight:700}
+#saisie h2{margin:18px 0 10px}#saisie .ptete h2{margin:0}
 .tables{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
-.tables button,.modes button{min-height:54px;border:2px solid var(--bord);border-radius:10px;background:var(--carte);font-weight:800;font-size:20px}
+.tables button,.modes button{min-height:54px;border-radius:10px;background:var(--clair);color:var(--bleu);font-weight:800;font-size:20px}
 .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.modes button{font-size:17px}
-[aria-pressed=true]{border-color:var(--orange)!important;background:#ffd9bf!important}
-.article{padding:10px 0;border-bottom:1px solid var(--bord)}
+.tables [aria-pressed=true],.modes [aria-pressed=true]{background:var(--bleu);color:#fff}
+.article{padding:10px 0;border-top:1px solid var(--trait)}
 .article div{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .article span b{display:block;font-weight:700}
-.qte{display:flex;align-items:center;background:var(--creme);border-radius:10px;flex:none}
-.qte button{width:50px;height:50px;font-size:27px;font-weight:700}.qte b{min-width:30px;text-align:center;font-size:20px}
 .fini{color:var(--doux);font-weight:800}
-#saisie input{width:100%;min-height:50px;border:1.5px solid #c9ab82;border-radius:10px;background:#fff;padding:10px 12px;margin-top:8px}
-#s-mal{background:#fbdcd6;color:#7d150f;border-radius:10px;padding:12px;font-weight:700;margin:10px 0}
+#saisie input{width:100%;min-height:50px;border:1.5px solid #9a9aa6;border-radius:10px;background:#fff;padding:10px 12px;margin-top:8px}
+#s-mal{background:var(--fondmal);color:#8a0a1e;border-radius:10px;padding:12px;font-weight:700;margin:10px 0}
 </style>
 </head>
 <body>
 <main id="liste" hidden></main>
-<section id="saisie" hidden>
-  <button class="lien" id="s-retour">‹ Retour</button>
+<section id="saisie" class="cote" hidden>
+  <div class="ptete"><h2>Nouvelle commande</h2><button class="x" id="s-retour" aria-label="Fermer">×</button></div>
   <p id="s-mal" role="alert" hidden></p>
   <div id="s-form">
-    <h2>Pour qui ?</h2>
-    <div class="modes" id="s-modes"><button data-mode="sur_place">Sur place</button><button data-mode="emporter">Emporter</button><button data-mode="livraison">Livraison</button></div>
+    <div id="b-modes"><h2>Pour qui ?</h2>
+    <div class="modes" id="s-modes"><button data-mode="sur_place">Sur place</button><button data-mode="emporter">Emporter</button><button data-mode="livraison">Livraison</button></div></div>
     <div id="s-tables"><h2>Quelle table ?</h2><div class="tables"></div></div>
     <div id="s-client"><input id="s-nom" maxlength="60" placeholder="Nom du client" aria-label="Nom du client">
       <div id="s-livraison"><input id="s-tel" type="tel" maxlength="20" placeholder="Téléphone" aria-label="Téléphone"><input id="s-quartier" maxlength="100" placeholder="Quartier et repère" aria-label="Quartier et repère"></div></div>
@@ -53,7 +47,7 @@
 <script src="commun.js"></script>
 <script src="poste.js"></script>
 <script>
-let commandes = [], alertes = [], tables = [], genre = "", vues = null;
+let commandes = [], alertes = [], tables = [], vues = null;
 const EN_CUISINE = { recue: "à accepter", acceptee: "acceptée", preparation: "en préparation" };
 
 function dessiner() {
@@ -65,15 +59,15 @@ function dessiner() {
       <button class="gros" data-regler="${net(a.id)}"${gris(a.id)}>C'est réglé</button></article>`;
   const prete = c => `<article class="carte prete"><div class="tete"><div><div class="ou">${net(lieu(c))}</div><div class="num">Commande n° ${net(c.numero)}${c.nom && c.mode !== "livraison" ? "<br>" + net(c.nom) : ""}</div></div>
       <div class="temps">${minutesDepuis(c.prete_le || c.cree_le)} min<small>prête à ${heure(c.prete_le || c.cree_le)}</small></div></div>
-      ${c.mode === "livraison" ? `<div class="livrer">${net(c.nom)}<br><a href="tel:${net(c.telephone)}">${net(c.telephone)}</a><br>${net(c.quartier)}</div>` : ""}${listePlats(c, genre)}
+      ${c.mode === "livraison" ? `<div class="livrer">${net(c.nom)}<br><a href="tel:${net(c.telephone)}">${net(c.telephone)}</a><br>${net(c.quartier)}</div>` : ""}${listePlats(c, G)}
       ${c.mode === "sur_place" ? "" : `<p class="etat">Total : ${fcfa(c.total)}</p>`}
-      <button class="gros" data-id="${net(c.id)}"${gris(c.id)}>${c.mode === "livraison" ? "Livrée" : c.mode === "emporter" ? "Remise au client" : "Servie"}</button></article>`;
+      <button class="gros vert" data-id="${net(c.id)}"${gris(c.id)}>${c.mode === "livraison" ? "Livrée" : c.mode === "emporter" ? "Remise au client" : "Servie"}</button></article>`;
   const pretes = commandes.filter(c => c.statut === "prete"), cours = commandes.filter(c => EN_CUISINE[c.statut]);
-  $("compte").textContent = pretes.length + " à servir" + (alertes.length ? ", " + alertes.length + (alertes.length > 1 ? " appels" : " appel") : "");
   document.title = (pretes.length + alertes.length ? "(" + (pretes.length + alertes.length) + ") " : "") + "Serveur";
-  afficher((alertes.length ? `<h2>Des clients vous attendent</h2><div class="grille">${alertes.map(appel).join("")}</div>` : "")
+  afficher(`<div class="tuiles"><div${alertes.length ? ' class="chaud"' : ""}><b>${alertes.length}</b>${alertes.length > 1 ? "Appels" : "Appel"}</div><div><b>${pretes.length}</b>À servir</div><div><b>${cours.length}</b>${auBar() ? "Au bar" : "En cuisine"}</div></div>`
+    + (alertes.length ? `<h2>Des clients vous attendent</h2><div class="grille">${alertes.map(appel).join("")}</div>` : "")
     + `<h2>À servir</h2>` + (pretes.length ? `<div class="grille">${pretes.map(prete).join("")}</div>` : '<p>Rien à servir pour le moment.</p>')
-    + (cours.length ? `<h2>En cuisine</h2>${cours.map(c => { const p = minutesDepuis(c.cree_le); return `<div class="suite"><span><b>${net(lieu(c))}</b>, n° ${net(c.numero)}</span><span${p >= c.minutes ? ' class="tard"' : ""}>${EN_CUISINE[c.statut]}, ${p} min${p >= c.minutes ? ", en retard" : ""}</span></div>`; }).join("")}` : ""));
+    + (cours.length ? `<h2>${auBar() ? "Au bar" : "En cuisine"}</h2>${cours.map(c => { const p = minutesDepuis(c.cree_le); return `<div class="suite"><span><b>${net(lieu(c))}</b>, n° ${net(c.numero)}</span><span${p >= c.minutes ? ' class="tard"' : ""}>${EN_CUISINE[c.statut]}, ${p} min${p >= c.minutes ? ", en retard" : ""}</span></div>`; }).join("")}` : ""));
   pied();
 }
 $("liste").onclick = async ev => {
@@ -96,16 +90,17 @@ const cleDe = p => p.cote + "|" + p.id;
 const permis = p => !p.fini && (mode === "sur_place" || !p.sur_place);
 const pris = () => (menu ? menu.plats : []).filter(p => permis(p) && choix[cleDe(p)] && choix[cleDe(p)].quantite);
 const total = () => pris().reduce((s, p) => s + p.prix * choix[cleDe(p)].quantite, 0);
-function mal(t) { $("s-mal").textContent = t || ""; $("s-mal").hidden = !t; if (t) scrollTo(0, 0); }
+function mal(t) { $("s-mal").textContent = t || ""; $("s-mal").hidden = !t; if (t) $("saisie").scrollTop = 0; }
 function pied() {
-  const a = $("action"); $("pied").hidden = !pret; a.disabled = envoi;
+  const a = $("action"); $("pied").hidden = !pret; $("pied").className = "pied" + (saisie ? " droite" : ""); a.disabled = envoi;
   if (envoi) a.textContent = "Envoi en cours…";
   else if (attente) a.textContent = saisie ? "Renvoyer la commande" : "Commande non partie : renvoyer";
   else if (!saisie) a.textContent = "Nouvelle commande";
-  else { const t = total(); a.textContent = t ? "Envoyer en cuisine, " + fcfa(t) : "Choisissez les plats"; a.disabled = !t; }
+  else { const t = total(); a.textContent = t ? "Envoyer " + (auBar() ? "au bar, " : "en cuisine, ") + fcfa(t) : auBar() ? "Choisissez les boissons" : "Choisissez les plats"; a.disabled = !t; }
 }
 async function ouvrirSaisie() {
-  saisie = true; $("liste").hidden = true; $("saisie").hidden = false; scrollTo(0, 0);
+  if (!saisie) history.pushState({ panneau: 1 }, "");
+  saisie = true; $("saisie").hidden = false; $("saisie").scrollTop = 0; document.body.classList.add("pan");
   if (attente) { mal("Cette commande n'est pas partie. Vérifiez Internet, puis renvoyez-la : elle ne comptera qu'une fois."); $("s-form").hidden = true; return pied(); }
   mal(""); $("s-form").hidden = false; dessinerSaisie(); await lireMenu();
 }
@@ -113,16 +108,19 @@ async function lireMenu() {
   try { const r = await appeler("maquis_menu", { maquis: M }); if (r.ok) menu = r; else mal(r.message); } catch (e) { mal("Pas d'Internet : le menu n'est peut-être plus à jour."); }
   if (saisie && !attente && document.activeElement.tagName !== "INPUT") dessinerSaisie();
 }
-function fermerSaisie() { saisie = false; $("saisie").hidden = true; $("liste").hidden = false; dessiner(); scrollTo(0, 0); }
+function fermerSaisie() { saisie = false; $("saisie").hidden = true; document.body.classList.remove("pan"); dessiner(); }
+fermerPanneau = () => { if (saisie && !envoi) fermerSaisie(); };
 function dessinerSaisie() {
+  /* Tout se consomme sur place : pas de choix à faire */
+  const seul = menu ? !menu.plats.some(p => !p.sur_place) : auBar(); $("b-modes").hidden = seul; if (seul) mode = "sur_place";
   document.querySelectorAll("#s-modes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode));
   $("s-tables").hidden = mode !== "sur_place"; $("s-client").hidden = mode === "sur_place"; $("s-livraison").hidden = mode !== "livraison";
   document.querySelector("#s-tables .tables").innerHTML = tables.map(t => `<button data-table="${net(t)}" aria-pressed="${t === table}">${net(t)}</button>`).join("");
   const cotes = menu ? ["maquis", "restaurant"].filter(c => menu.plats.some(p => p.cote === c)) : [];
-  $("s-plats").innerHTML = !menu ? "<h2>Chargement du menu…</h2>" : cotes.map(co => `<h2>${cotes.length > 1 ? "Plats " + nomCote(co) : "Plats"}</h2>` + menu.plats.filter(p => p.cote === co).map(p => {
+  $("s-plats").innerHTML = !menu ? "<h2>Chargement du menu…</h2>" : cotes.map(co => `<h2>${co === "maquis" ? "Boissons" : "Plats"}</h2>` + menu.plats.filter(p => p.cote === co).map(p => {
     const k = cleDe(p), x = choix[k] || {};
     return `<div class="article"><div><span><b>${net(p.nom)}</b>${fcfa(p.prix)}</span>${!permis(p) ? `<span class="fini">${p.fini ? "Fini" : "Sur place"}</span>` : `<span class="qte"><button data-moins="${net(k)}" aria-label="Enlever un ${net(p.nom)}">−</button><b>${x.quantite || 0}</b><button data-plus="${net(k)}" aria-label="Ajouter un ${net(p.nom)}">+</button></span>`}</div>
-      ${x.quantite && permis(p) ? `<input data-rem="${net(k)}" maxlength="140" placeholder="Remarque, ex. : sans piment" aria-label="Remarque pour ${net(p.nom)}" value="${net(x.remarque)}">` : ""}</div>`;
+      ${x.quantite && permis(p) ? `<input data-rem="${net(k)}" maxlength="140" placeholder="Remarque, ex. : ${p.cote === "maquis" ? "bien glacée" : "sans piment"}" aria-label="Remarque pour ${net(p.nom)}" value="${net(x.remarque)}">` : ""}</div>`;
   }).join("")).join("");
   pied();
 }
@@ -157,15 +155,14 @@ async function expedier() {
   garderAttente(null);
   if (!r.ok) { await ouvrirSaisie(); return mal(r.message); }
   choix = {}; table = null; mode = "sur_place"; $("s-nom").value = $("s-tel").value = $("s-quartier").value = "";
-  fermerSaisie(); info("Commande n° " + r.numero + " envoyée en cuisine."); relire();
+  fermerSaisie(); info("Commande n° " + r.numero + " envoyée " + (auBar() ? "au bar." : "en cuisine.")); relire();
 }
 
 demarrerPoste({
-  role: "serveur", titre: "Serveur", demande: "Code du serveur", lire: "maquis_service", coupure: "les appels et les plats prêts n'arrivent plus",
-  retours: { servie: "prete", livree: "prete" },
+  role: "serveur", titre: () => "Serveur", demande: () => "Code du serveur", lire: "maquis_service", coupure: "les appels et les commandes prêtes n'arrivent plus",
+  retours: () => ({ servie: "prete", livree: "prete" }),
   recevoir(r) {
-    commandes = r.commandes; alertes = r.alertes; tables = r.tables; genre = r.genre;
-    if (saisie) $("liste").hidden = true;
+    commandes = r.commandes; alertes = r.alertes; tables = r.tables;
     const ids = commandes.filter(c => c.statut === "prete").map(c => c.id).concat(alertes.map(a => a.id));
     const neuf = ids.some(i => !(vues && vues.has(i)));
     vues = new Set(ids); return neuf;

@@ -30,7 +30,8 @@ function identifiant() {
 /* Photos prises par le gérant : rangées dans la base, téléchargées une seule fois par téléphone */
 const photos = {};
 function imagePlat(p) {
-  const f = p.photo || "img/plat.svg";
+  const f = p.photo && !(p.sur_place && p.photo === "img/plat.svg") ? p.photo : p.sur_place ? "img/boisson.svg" : "img/plat.svg";
+  if (f === "img/boisson.svg") return `src="${bouteille(p.nom)}"`;
   if (!f.startsWith("base:")) return `src="${net(f)}"`;
   let d = photos[f]; if (!d) try { d = localStorage.getItem("photo-" + f); } catch (e) {}
   if (d && d !== "attente") { photos[f] = d; return `src="${net(d)}"`; }
@@ -48,3 +49,32 @@ function imagePlat(p) {
 function rangerPhotos(plats) {
   try { const ici = new Set(plats.map(p => "photo-" + p.photo)); Object.keys(localStorage).forEach(k => { if (k.startsWith("photo-base:") && !ici.has(k)) localStorage.removeItem(k); }); } catch (e) {}
 }
+
+/* Dessin de bouteille coloré d'après le nom, quand il n'y a pas de vraie photo */
+function bouteille(nom) {
+  const n = String(nom).toLowerCase(), regle = [[/bleu/, "#2f6fc4", "#ffffff"], [/black|noir/, "#33241d", "#e9b949"], [/vin|valpierre/, "#5c1430", "#f3e6d8"], [/desp/, "#d9a514", "#b3261e"], [/nergie|energy/, "#c8102e", "#ffd21f"], [/sucrerie|jus/, "#e2592a", "#ffffff"], [/\beau\b/, "#8fc7ea", "#ffffff"]].find(r => r[0].test(n)) || [0, "#7a4a16", "#f6e3b0"];
+  const petit = /petit/.test(n) ? 'transform="translate(6 22) scale(.7)"' : "";
+  return "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 0 100 100"><g ' + petit + '><path d="M15 6h10v24q8 7 8 18v43q0 5-5 5H12q-5 0-5-5V48q0-11 8-18z" fill="' + regle[1] + '"/><path d="M7 56h26v22H7z" fill="' + regle[2] + '"/><rect x="13" y="2" width="14" height="8" rx="2" fill="#c9a227"/></g></svg>');
+}
+
+/* Menu qui s'ouvre à gauche. liste() rend [{ t: texte, n: petit nombre, ici, href ou clic, fin }] */
+let fermerPanneau = () => {};
+function monterTiroir(titre, liste) {
+  document.body.insertAdjacentHTML("beforeend", '<nav id="tiroir" aria-label="Menu"><div class="ptete"><h2></h2><button class="x" aria-label="Fermer le menu">×</button></div><div id="liens"></div></nav><div id="voile"></div>');
+  const t = $("tiroir");
+  $("ouvrir-tiroir").onclick = () => {
+    t.querySelector("h2").textContent = titre(); $("liens").innerHTML = "";
+    liste().forEach(l => {
+      const e = document.createElement(l.href ? "a" : "button"); e.className = "lien" + (l.ici ? " ici" : "") + (l.fin ? " fin" : ""); e.append(l.t);
+      if (l.n) { const s = document.createElement("small"); s.textContent = l.n; e.append(s); }
+      if (l.href) e.href = l.href; else e.onclick = ev => { ev.stopPropagation(); fermerTiroir(); l.clic(); };
+      $("liens").append(e);
+    });
+    document.body.classList.add("tir"); history.pushState(Object.assign({}, history.state, { tiroir: 1 }), ""); t.querySelector(".x").focus();
+  };
+  t.querySelector(".x").onclick = fermerTiroir;
+  $("voile").onclick = () => document.body.classList.contains("tir") ? fermerTiroir() : fermerPanneau();
+  document.addEventListener("keydown", e => { if (e.key === "Escape") $("voile").onclick(); });
+}
+const fermerTiroir = () => document.body.classList.remove("tir");
+addEventListener("pageshow", e => { if (e.persisted) fermerTiroir(); });

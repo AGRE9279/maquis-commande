@@ -1,11 +1,16 @@
 /* Commun aux écrans du maquis (cuisine, serveur, gérant) : code d'entrée, son, relecture toutes les 5 s, coupure d'Internet */
-document.body.insertAdjacentHTML("afterbegin", `<header><h1 id="nom"></h1><span id="compte"></span></header>
+document.body.insertAdjacentHTML("afterbegin", `<header><button class="men" id="ouvrir-tiroir" aria-label="Ouvrir le menu" hidden></button><h1 id="nom"></h1><span class="badge" id="compte" hidden></span></header>
 <div class="bande" id="coupe" role="alert" hidden></div>
 <button class="bande" id="son" hidden>Touchez ici pour activer le son</button>
 <form id="entree" hidden><label for="code" id="l-code"></label><input id="code" inputmode="numeric" type="password" autocomplete="off" maxlength="12"><p id="mal" role="alert"></p><button class="gros" id="ouvrir">Ouvrir</button></form>`);
 document.body.insertAdjacentHTML("beforeend", `<div id="info" role="status" hidden><span></span><button hidden>Revenir</button></div>`);
 
 const M = new URLSearchParams(location.search).get("m") || "";
+/* Genre du lieu (maquis, restaurant, deux), retenu pour afficher « Bar » ou « Cuisine » dès l'ouverture */
+const garde = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { return null; } };
+let G = garde("maquis-genre:" + M) || "", nomLieu = "";
+const auBar = () => G === "maquis";
+const coffre = role => "maquis-" + role + ":" + M;
 let P, COFFRE, jeton = null, marque = "", ecart = 0, dernier = null, retour = null, minuteur, tour = 0, pret = false;
 const occupees = new Set();
 const lieu = c => c.mode === "livraison" ? "Livraison" : c.mode === "emporter" ? "À emporter" : "Table " + c.table;
@@ -39,10 +44,16 @@ function info(texte, action) {
   $("info").querySelector("span").textContent = texte; $("info").hidden = false; b.hidden = !action; retour = action || null;
   info.m = setTimeout(() => { $("info").hidden = true; retour = null; }, action ? 8000 : 6000);
 }
-function sortir(texte) {
-  jeton = null; try { localStorage.removeItem(COFFRE); } catch (e) {}
-  clearTimeout(minuteur); marque = ""; pret = false; P.vider();
-  $("entree").hidden = false; $("liste").hidden = $("coupe").hidden = $("son").hidden = true; $("compte").textContent = ""; $("mal").textContent = texte || "";
+function titrer() { $("nom").innerHTML = net(P.titre()) + (nomLieu ? "<small>" + net(nomLieu) + "</small>" : ""); }
+const compter = t => { $("compte").textContent = t; $("compte").hidden = !t; };
+function sortir(texte, voulu) {
+  garde(COFFRE, null); const second = coffre(P.role);
+  clearTimeout(minuteur); marque = ""; pret = false; P.vider(); document.body.classList.remove("pan", "tir");
+  /* La connexion du gérant a expiré : on reprend celle de cet écran s'il y en a une */
+  jeton = !voulu && COFFRE !== second ? garde(second) : null; COFFRE = second;
+  if (jeton) return relire();
+  $("ouvrir-tiroir").hidden = true; $("l-code").textContent = P.demande();
+  $("entree").hidden = false; $("liste").hidden = $("coupe").hidden = $("son").hidden = true; compter(""); $("mal").textContent = auBar() ? (texte || "").replace("de la cuisine", "du bar") : texte || "";
 }
 /* Une action (étape, appel réglé...). Rend true si la base l'a bien enregistrée. */
 async function agir(fonction, cle, donnees) {
@@ -60,7 +71,7 @@ async function changer(c, vers, annulation) {
   const de = c.statut;
   if (await agir("maquis_etape", c.id, { id: c.id, de, vers })) {
     c.statut = vers;
-    const avant = (P.retours || {})[vers];
+    const avant = (P.retours ? P.retours() : {})[vers];
     if (annulation) info("Étape annulée."); else info("Commande n° " + c.numero + " : " + FAIT[vers] + ".", avant && (() => changer(c, avant, true)));
   }
   if (jeton) { P.dessiner(); relire(); }
@@ -77,7 +88,7 @@ async function relire() {
   if (!r) $("coupe").textContent = "Pas d'Internet : " + P.coupure + (dernier ? " depuis " + heure(dernier) : "") + ".";
   else {
     dernier = Date.now(); ecart = new Date(r.maintenant) - Date.now();
-    if (!r.pareil) { marque = r.marque; $("nom").textContent = P.titre + ", " + r.nom; $("liste").hidden = false; pret = true; if (P.recevoir(r)) sonner(); }
+    if (!r.pareil) { marque = r.marque; if (G !== r.genre) garde("maquis-genre:" + M, G = r.genre); nomLieu = r.nom; $("liste").hidden = $("ouvrir-tiroir").hidden = false; pret = true; if (P.recevoir(r)) sonner(); titrer(); }
     P.dessiner();
   }
   minuteur = setTimeout(relire, 5000);
@@ -91,15 +102,25 @@ function afficher(page) {
 }
 
 function demarrerPoste(poste) {
-  P = poste; COFFRE = "maquis-" + P.role + ":" + M; $("nom").textContent = P.titre; $("l-code").textContent = P.demande;
-  try { jeton = localStorage.getItem(COFFRE); } catch (e) {}
+  P = poste; titrer(); $("l-code").textContent = P.demande();
+  /* Le gérant connecté passe d'un écran à l'autre sans retaper de code */
+  COFFRE = coffre("gerant"); jeton = garde(COFFRE);
+  if (!jeton) { COFFRE = coffre(P.role); jeton = garde(COFFRE); }
+  monterTiroir(() => nomLieu || "Menu", () => {
+    const page = (n, t, r) => ({ t, ici: P.role === r, href: n + "?m=" + encodeURIComponent(M) }), bar = page("cuisine.html", auBar() ? "Bar" : "Cuisine", "cuisine"), serveur = page("serveur.html", "Serveur", "serveur");
+    const fin = { t: "Fermer cet écran", fin: true, clic: () => { if (confirm("Fermer cet écran ? Il faudra retaper le code pour revenir.")) sortir("Écran fermé.", true); } };
+    if (COFFRE !== coffre("gerant")) return [P.role === "cuisine" ? bar : serveur, fin];
+    return [bar, serveur, ...[["caisse", "Caisse"], ["menu", auBar() ? "Boissons et prix" : "Menu et prix"], ["bilan", "Bilan du jour"], ["reglages", "Réglages"]].map(([v, t]) =>
+      P.aller ? { t, ici: P.vue() === v, clic: () => P.aller(v) } : { t, href: "gerant.html?m=" + encodeURIComponent(M) + "#" + v }), fin];
+  });
+  addEventListener("popstate", () => document.body.classList.contains("tir") ? fermerTiroir() : fermerPanneau());
   $("info").querySelector("button").onclick = () => { const f = retour; retour = null; $("info").hidden = true; if (f) f(); };
   $("entree").onsubmit = async ev => {
     ev.preventDefault(); preparerSon(); $("mal").textContent = ""; $("ouvrir").disabled = true;
     let r = null; try { r = await appeler("maquis_entrer", { maquis: M, role: P.role, code: $("code").value.trim() }); } catch (e) {}
     $("ouvrir").disabled = false;
     if (!r || !r.ok) return $("mal").textContent = r ? r.message : "Pas d'Internet. Réessayez.";
-    jeton = r.jeton; try { localStorage.setItem(COFFRE, jeton); } catch (e) {}
+    jeton = r.jeton; garde(COFFRE, jeton);
     $("code").value = ""; $("entree").hidden = true; verifierSon(); relire();
   };
   $("son").onclick = () => { preparerSon(); setTimeout(sonner, 150); };
